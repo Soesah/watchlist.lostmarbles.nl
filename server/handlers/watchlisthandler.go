@@ -8,7 +8,7 @@ import (
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/models"
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/watchlist"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/httpext"
-	"github.com/go-chi/chi"
+	"github.com/go-chi/chi/v5"
 )
 
 // WATCHED is a keyword

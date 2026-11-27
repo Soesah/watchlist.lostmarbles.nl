@@ -55,9 +55,9 @@ co=$(git push --tags -q)
 co=$(git push -q)
 echo "${indent}Pushed branch 'master' to 'origin/master'"
 
-# 5. run `yarn deploy`
+# 5. run `npm run deploy`
 echo -e '\n\033[90m  V. \033[31mDeploying\033[0m'
-yarn deploy
+npm run deploy
 
 
 # 6. switch back to develop

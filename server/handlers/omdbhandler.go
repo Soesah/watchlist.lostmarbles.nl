@@ -6,7 +6,7 @@ import (
 
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/omdb"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/httpext"
-	"github.com/go-chi/chi"
+	"github.com/go-chi/chi/v5"
 )
 
 // OMDBSearch gets results from the OMDB API

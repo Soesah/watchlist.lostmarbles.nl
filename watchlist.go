@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -9,8 +8,8 @@ import (
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/config"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/handlers"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/middlewares"
-	"github.com/go-chi/chi"
-	"github.com/go-chi/chi/middleware"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 )
 
 func main() {
@@ -21,9 +20,8 @@ func main() {
 	r := chi.NewRouter()
 
 	// middleware
-	r.Use(middleware.DefaultCompress)
+	r.Use(middleware.Compress(5))
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(60 * time.Second))
@@ -76,8 +74,7 @@ func main() {
 	// static
 	r.Group(func(r chi.Router) {
 		r.Use(middlewares.Cache(24 * time.Hour))
-		handlers.ServeDir(r, "/js/*", http.Dir("./dist/js"))
-		handlers.ServeDir(r, "/css/*", http.Dir("./dist/css"))
+		handlers.ServeDir(r, "/assets/*", http.Dir("./dist/assets"))
 		handlers.ServeDir(r, "/fonts/*", http.Dir("./dist/fonts"))
 		handlers.ServeFile(r, "/favicon.ico*", "./dist/favicon.ico")
 		handlers.ServeFile(r, "/*", "./dist/index.html")
@@ -90,7 +87,7 @@ func main() {
 	http.Handle("/", r)
 
 	if conf.IsDev() {
-		log.Print(fmt.Sprintf("Dev server listening on port %d", 8182))
+		log.Printf("Dev server listening on port %d", 8182)
 		log.Fatal(http.ListenAndServe(":8182", r))
 	} else {
 		log.Fatal(http.ListenAndServe(":8080", r))

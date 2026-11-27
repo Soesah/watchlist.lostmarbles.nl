@@ -7,35 +7,29 @@ Just for fun, written in Typescript, using Vue and a some Golang to maintain a m
 ## Project setup
 
 ```bash
-yarn
+npm install
 ```
 
 ### Compiles and hot-reloads for development
 
 ```bash
-yarn serve
+npm run serve
 ```
 
 ### Compiles and minifies for production
 
 ```bash
-yarn build
+npm run build
 ```
 
 ### your tests
 
 ```bash
-yarn test
-```
-
-### Lints and fixes files
-
-```bash
-yarn lint
+npm test
 ```
 
 ### your unit tests
 
 ```bash
-yarn test:unit
+npm run test:unit
 ```

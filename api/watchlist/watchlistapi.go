@@ -387,7 +387,7 @@ func AddMovie(movie models.Movie, r *http.Request) (models.Movie, error) {
 
 	movies = append(movies, movie)
 
-	StoreMovies(movies, r)
+	err = StoreMovies(movies, r)
 
 	if err != nil {
 		return movie, err
@@ -406,7 +406,7 @@ func AddSeries(series models.Series, r *http.Request) (models.Series, error) {
 
 	seriess = append(seriess, series)
 
-	StoreSeries(seriess, r)
+	err = StoreSeries(seriess, r)
 
 	if err != nil {
 		return series, err
@@ -425,7 +425,7 @@ func AddDocumentary(documentary models.Documentary, r *http.Request) (models.Doc
 
 	documentaries = append(documentaries, documentary)
 
-	StoreDocumentaries(documentaries, r)
+	err = StoreDocumentaries(documentaries, r)
 
 	if err != nil {
 		return documentary, err
@@ -444,7 +444,7 @@ func AddGame(game models.Game, r *http.Request) (models.Game, error) {
 
 	games = append(games, game)
 
-	StoreGames(games, r)
+	err = StoreGames(games, r)
 
 	if err != nil {
 		return game, err
@@ -463,7 +463,7 @@ func AddFranchise(franchise models.Franchise, r *http.Request) (models.Franchise
 
 	franchises = append(franchises, franchise)
 
-	StoreFranchises(franchises, r)
+	err = StoreFranchises(franchises, r)
 
 	if err != nil {
 		return franchise, err
