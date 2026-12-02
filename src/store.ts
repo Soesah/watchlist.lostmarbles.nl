@@ -30,6 +30,8 @@ interface WatchlistState {
   navigation: any[];
 }
 
+let latestItemRequest = 0;
+
 const getFranchiseWithYear = (getters: any) => (item: Franchise): Franchise => {
   return <Franchise>{
     ...item,
@@ -233,9 +235,12 @@ export default createStore<WatchlistState>({
       return items;
     },
     async getItemByPath({ dispatch, commit }, path) {
+      const request = ++latestItemRequest;
       const items = await dispatch('getWatchList');
       let item = items.find((item: any) => item.path === path);
-      commit('setItem', item);
+      if (request === latestItemRequest) {
+        commit('setItem', item);
+      }
       return item;
     },
     info({ dispatch }, text: string) {

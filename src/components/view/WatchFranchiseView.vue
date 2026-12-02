@@ -1,3 +1,31 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { useStore } from 'vuex';
+import WatchListItem from '@/components/list/WatchListItem.vue';
+import type { Franchise } from '@/models/FranchiseModel';
+
+const store = useStore();
+const route = useRoute();
+const franchise = computed(() => store.state.item as Franchise);
+const items = computed(() => franchise.value?.items ? store.getters.franchiseItems(franchise.value.items) : []);
+let nav: string | undefined;
+function clearNav() {
+  if (nav && store.state.navigation.some((entry: { to: string }) => entry.to === nav)) store.commit('removeNav', nav);
+  nav = undefined;
+}
+watch(() => route.params.path, (path, _, onCleanup) => {
+  let active = true;
+  onCleanup(() => { active = false; clearNav(); });
+  store.dispatch('getItemByPath', path).then((value: Franchise) => {
+    if (!active || !value) return;
+    nav = '/edit/franchise/' + value.path;
+    store.commit('addNav', { name: 'Edit ' + value.name, to: nav });
+  });
+}, { immediate: true });
+onBeforeUnmount(clearNav);
+</script>
+
 <template>
   <section class="view" v-if="franchise">
     <h2 v-text="franchise.name"></h2>
@@ -7,45 +35,3 @@
     </ul>
   </section>
 </template>
-<script lang="ts">
-import Vue from "vue";
-import { WatchItemFactory, WatchlistItems } from "@/services/WatchItemFactory";
-import WatchListItem from "@/components/list/WatchListItem.vue";
-import { Franchise } from "@/models/FranchiseModel";
-
-export default Vue.extend({
-  name: "WatchFranchiseView",
-  computed: {
-    franchise(): Franchise {
-      return this.$store.state.item;
-    },
-    items(): WatchlistItems {
-      return this.franchise.items
-        ? this.$store.getters.franchiseItems(this.franchise.items)
-        : [];
-    }
-  },
-  created() {
-    this.$store
-      .dispatch("getItemByPath", this.$route.params.path)
-      .then(item => {
-        this.$store.commit("addNav", {
-          name: "Edit " + item.name,
-          to: "/edit/franchise/" + item.path
-        });
-      });
-  },
-  destroyed() {
-    this.$store.commit("removeNav", "/edit/franchise/" + this.franchise.path);
-  },
-  methods: {
-    back(evt: Event) {
-      this.$router.go(-1);
-      evt.preventDefault();
-    }
-  },
-  components: {
-    WatchListItem
-  }
-});
-</script>

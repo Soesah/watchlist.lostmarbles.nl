@@ -1,3 +1,49 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { useStore } from 'vuex';
+import { WatchItemFactory, type WatchlistItems } from '@/services/WatchItemFactory';
+import ItemFranchiseView from '@/components/franchises/ItemFranchiseView.vue';
+import { Season } from '@/models/SeasonModel';
+import { Episode } from '@/models/EpisodeModel';
+import { WatchlistType } from '@/core/models/BaseModel';
+
+const store = useStore();
+const route = useRoute();
+const item = computed(() => store.state.item);
+const typeName = computed(() => WatchItemFactory.getTypeName(item.value));
+const isGame = computed(() => item.value.type === WatchlistType.Game);
+let nav: string | undefined;
+function clearNav() {
+  if (nav && store.state.navigation.some((entry: { to: string }) => entry.to === nav)) store.commit('removeNav', nav);
+  nav = undefined;
+}
+watch(() => route.params.path, (path, _, onCleanup) => {
+  let active = true;
+  onCleanup(() => { active = false; clearNav(); });
+  store.dispatch('getItemByPath', path).then((value: WatchlistItems) => {
+    if (!active || !value) return;
+    nav = '/edit/' + value.path;
+    store.commit('addNav', { name: 'Edit ' + value.title, to: nav });
+  });
+}, { immediate: true });
+onBeforeUnmount(clearNav);
+async function toggleSeasonWatched(season: Season) {
+  await store.dispatch('toggleSeasonWatched', { item: item.value, season });
+  store.dispatch('getItemByPath', route.params.path);
+}
+async function toggleEpisodeWatched(season: Season, episode: Episode) {
+  await store.dispatch('toggleEpisodeWatched', { item: item.value, season, episode });
+  store.dispatch('getItemByPath', route.params.path);
+}
+function watchedDate(val: string): string {
+  const d = new Date(val);
+  const day = `${d.getDate()}`.padStart(2, '0');
+  const month = `${d.getMonth() + 1}`.padStart(2, '0');
+  return `${day}-${month}-${d.getFullYear()}`;
+}
+</script>
+
 <template>
   <section class="view">
     <h2 v-text="item.title"></h2>
@@ -17,7 +63,7 @@
     <div v-show="item.watched && item.date_watched">
       <h4 v-show="!isGame">Watched</h4>
       <h4 v-show="isGame">Played</h4>
-      <p>{{item.date_watched | watchedDate}}</p>
+      <p>{{ watchedDate(item.date_watched) }}</p>
     </div>
     <div class="actors" v-show="item.actors && item.actors.length">
       <h4>Actors</h4>
@@ -76,78 +122,3 @@
     <item-franchise-view :item="item"></item-franchise-view>
   </section>
 </template>
-<script lang="ts">
-import Vue from 'vue';
-import { WatchItemFactory, WatchlistItems } from '@/services/WatchItemFactory';
-import ItemFranchiseView from '@/components/franchises/ItemFranchiseView.vue';
-import { Season } from '@/models/SeasonModel';
-import { Episode } from '@/models/EpisodeModel';
-import { WatchlistType } from '@/core/models/BaseModel';
-
-export default Vue.extend({
-  name: 'WatchItemView',
-  computed: {
-    item(): WatchlistItems {
-      return this.$store.state.item;
-    },
-    typeName(): string {
-      return WatchItemFactory.getTypeName(this.item);
-    },
-    isGame(): boolean {
-      return this.item.type === WatchlistType.Game;
-    },
-  },
-  beforeRouteUpdate: function(to, from, next) {
-    this.$store.commit('removeNav', '/edit/' + from.params.path);
-    this.$store.dispatch('getItemByPath', to.params.path).then((item) => {
-      this.$store.commit('addNav', {
-        name: 'Edit ' + item.title,
-        to: '/edit/' + item.path,
-      });
-    });
-    next();
-  },
-  created() {
-    this.$store
-      .dispatch('getItemByPath', this.$route.params.path)
-      .then((item) => {
-        this.$store.commit('addNav', {
-          name: 'Edit ' + item.title,
-          to: '/edit/' + item.path,
-        });
-      });
-  },
-  destroyed() {
-    this.$store.commit('removeNav', '/edit/' + this.item.path);
-  },
-  methods: {
-    async toggleSeasonWatched(season: Season) {
-      await this.$store.dispatch('toggleSeasonWatched', {
-        item: this.item,
-        season: season,
-      });
-      this.$store.dispatch('getItemByPath', this.$route.params.path);
-    },
-    async toggleEpisodeWatched(season: Season, episode: Episode) {
-      await this.$store.dispatch('toggleEpisodeWatched', {
-        item: this.item,
-        season: season,
-        episode: episode,
-      });
-      this.$store.dispatch('getItemByPath', this.$route.params.path);
-    },
-  },
-  filters: {
-    watchedDate(val: string): string {
-      const d = new Date(val);
-      const day = `${d.getDate()}`.padStart(2, '0');
-      const month = `${d.getMonth() + 1}`.padStart(2, '0');
-
-      return `${day}-${month}-${d.getFullYear()}`;
-    },
-  },
-  components: {
-    ItemFranchiseView,
-  },
-});
-</script>
