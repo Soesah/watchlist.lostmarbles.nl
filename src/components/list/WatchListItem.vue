@@ -1,52 +1,30 @@
-<script lang="ts">
-import Vue, { VNode } from "vue";
+<script setup lang="ts">
+import { useStore } from "vuex";
 import {
   WatchItemFactory,
   WatchlistItemsPure
 } from "@/services/WatchItemFactory";
 
-export default Vue.extend({
-  name: "WatchListItem",
-  functional: true,
-  render: (h, context: any): VNode => {
-    const item: WatchlistItemsPure = context.props.item;
+defineProps<{ item: WatchlistItemsPure }>();
 
-    return h(
-      "li",
-      {
-        class: ["item movie", { "movie-watched": item.watched }]
-      },
-      [
-        h(
-          "router-link",
-          {
-            props: {
-              to: "/view/" + item.path
-            }
-          },
-          [
-            h("h6", item.title),
-            h("span", {
-              class: "bracketed",
-              domProps: {
-                innerHTML: item.year
-              }
-            }),
-            h("i", {
-              class:
-                "icon icon-" + WatchItemFactory.getTypeName(item).toLowerCase(),
-              on: {
-                click: (evt: Event) => {
-                  context.parent.$store.dispatch("toggleWatched", item);
-                  evt.preventDefault();
-                  evt.stopPropagation();
-                }
-              }
-            })
-          ]
-        )
-      ]
-    );
-  }
-});
+const store = useStore();
+
+function toggleWatched(item: WatchlistItemsPure, evt: MouseEvent) {
+  store.dispatch("toggleWatched", item);
+  evt.preventDefault();
+  evt.stopPropagation();
+}
 </script>
+
+<template>
+  <li :class="['item movie', { 'movie-watched': item.watched }]">
+    <router-link :to="'/view/' + item.path">
+      <h6>{{ item.title }}</h6>
+      <span class="bracketed" v-html="item.year"></span>
+      <i
+        :class="'icon icon-' + WatchItemFactory.getTypeName(item).toLowerCase()"
+        @click="toggleWatched(item, $event)"
+      ></i>
+    </router-link>
+  </li>
+</template>

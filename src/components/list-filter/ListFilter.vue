@@ -1,3 +1,46 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useStore } from "vuex";
+import {
+  WatchItemFactory,
+  Type,
+  State
+} from "@/services/WatchItemFactory";
+import { Filter } from "../../store";
+import { WatchlistType } from "../../core/models/BaseModel";
+
+const store = useStore<{ filter: Filter }>();
+const showMore = ref(false);
+const filter = computed(() => store.state.filter);
+const types = computed<Type[]>(() => WatchItemFactory.getTypeList());
+const states = computed<State[]>(() => WatchItemFactory.getFilterStates());
+
+function updateSearch(evt: Event) {
+  const target = evt.target as HTMLInputElement | null;
+  store.commit("setFilterSearch", target ? target.value : "");
+}
+
+function clear() {
+  store.commit("setFilterSearch", "");
+}
+
+function toggleItemType(type: WatchlistType) {
+  store.commit("toggleItemType", type);
+}
+
+function resetItemTypes() {
+  store.commit("resetItemTypes");
+}
+
+function setItemState(state: boolean) {
+  store.commit("setItemState", state);
+}
+
+function resetItemStates() {
+  store.commit("resetItemStates");
+}
+</script>
+
 <template>
   <div class="filters" v-if="filter">
     <div class="filter">
@@ -51,7 +94,7 @@
             @click.prevent="resetItemStates();"
           >Both</a>
         </li>
-        <li v-for="state in states" :key="state.state">
+        <li v-for="state in states" :key="state.name">
           <a
             href="#"
             v-text="state.name"
@@ -63,48 +106,3 @@
     </div>
   </div>
 </template>
-<script lang="ts">
-import Vue from "vue";
-import { WatchItemFactory, Type, State } from "@/services/WatchItemFactory";
-import { mapState } from "vuex";
-import { Filter } from "../../store";
-import { WatchlistType } from "../../core/models/BaseModel";
-
-export default Vue.extend({
-  name: "ListFilter",
-  data() {
-    return {
-      showMore: false
-    };
-  },
-  computed: {
-    types(): Type[] {
-      return WatchItemFactory.getTypeList();
-    },
-    states(): State[] {
-      return WatchItemFactory.getFilterStates();
-    },
-    ...mapState(["filter"])
-  },
-  methods: {
-    updateSearch(evt: any) {
-      this.$store.commit("setFilterSearch", evt.target ? evt.target.value : "");
-    },
-    clear() {
-      this.$store.commit("setFilterSearch", "");
-    },
-    toggleItemType(type: WatchlistType) {
-      this.$store.commit("toggleItemType", type);
-    },
-    resetItemTypes() {
-      this.$store.commit("resetItemTypes");
-    },
-    setItemState(state: State) {
-      this.$store.commit("setItemState", state);
-    },
-    resetItemStates() {
-      this.$store.commit("resetItemStates");
-    }
-  }
-});
-</script>
