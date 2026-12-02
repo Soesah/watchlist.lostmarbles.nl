@@ -2,7 +2,7 @@
 
 Just another watchlist app. For me.
 
-Just for fun, written in Typescript, using Vue and a some Golang to maintain a movie/documentary/series/game watchlist.
+Just for fun, written in TypeScript, using Vue 3, Vuex 4 and some Golang to maintain a movie/documentary/series/game watchlist.
 
 ## Project setup
 
@@ -32,4 +32,10 @@ npm test
 
 ```bash
 npm run test:unit
+```
+
+### Type-check the app
+
+```bash
+npm run typecheck
 ```

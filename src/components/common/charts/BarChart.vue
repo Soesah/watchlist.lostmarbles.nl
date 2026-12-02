@@ -1,3 +1,126 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import {
+  chartColors,
+  type BarChartData,
+  type Rect,
+  type ChartData,
+  type ChartInfo,
+  getMaxValue
+} from "./ChartsUtil";
+
+const props = withDefaults(
+  defineProps<{
+    chartInfo?: ChartInfo;
+    svgInternalWidth?: number;
+    svgInternalHeight?: number;
+    barWidthPercentage?: number;
+    horizontalGrid?: number;
+  }>(),
+  {
+    chartInfo: () => ({} as ChartInfo),
+    svgInternalWidth: 4,
+    svgInternalHeight: 2,
+    barWidthPercentage: 90,
+    horizontalGrid: 6
+  }
+);
+const highlighted = ref(-1);
+const viewBox = computed(
+  () =>
+    `0 0 ${props.svgInternalWidth} ${props.svgInternalHeight}`
+);
+const info = computed(() => props.chartInfo);
+const total = computed(() =>
+  info.value.data
+    ? info.value.data.reduce((acc: number, data: ChartData) => acc + data.value, 0)
+    : 0
+);
+const labels = computed(() =>
+  total.value && info.value.data
+    ? info.value.data.map(
+        (data: ChartData) => `${data.name} (${data.value})`
+      )
+    : []
+);
+const horizontalGridlines = computed(() => {
+  const lineOffset = props.svgInternalHeight / props.horizontalGrid;
+  return Array.from(Array(props.horizontalGrid).keys())
+    .map((index: number) => index * lineOffset)
+    .reverse();
+});
+
+function maxValue(): number {
+  return getMaxValue(
+    Math.max.apply(
+      null,
+      (info.value.data || []).map((data: ChartData) => data.value)
+    )
+  );
+}
+
+function width(): number {
+  return (
+    (props.svgInternalWidth / (info.value.data?.length || 0)) *
+    (props.barWidthPercentage / 100)
+  );
+}
+
+function height(value: number): number {
+  return (props.svgInternalHeight * value) / maxValue();
+}
+
+function xOffset(index: number): number {
+  return (
+    width() * index +
+    (width() * (index + 1) * (100 - props.barWidthPercentage)) / 100
+  );
+}
+
+function yOffset(value: number) {
+  return props.svgInternalHeight - height(value);
+}
+
+const pathData = computed<BarChartData>(() =>
+  total.value && info.value.data
+    ? info.value.data.reduce(
+        (acc: BarChartData, data: ChartData, index: number) => {
+          const rect: Rect = {
+            x: xOffset(index),
+            y: yOffset(data.value),
+            width: width(),
+            height: height(data.value)
+          };
+
+          return {
+            start: acc.start,
+            data: [...acc.data, rect]
+          };
+        },
+        {
+          start: 0,
+          data: []
+        }
+      )
+    : {
+        start: 0,
+        data: []
+      }
+);
+
+function getFillColor(index: number) {
+  return chartColors[index];
+}
+
+function getGridNumber(index: number) {
+  return Math.round((maxValue() / props.horizontalGrid) * (index + 1));
+}
+
+function highlight(index: number, set: boolean) {
+  highlighted.value = set ? index : -1;
+}
+</script>
+
 <template>
   <div class="bar-chart">
     <div class="chart">
@@ -55,123 +178,3 @@
     </div>
   </div>
 </template>
-
-<script lang="ts">
-import Vue from "vue";
-import {
-  chartColors,
-  BarChartData,
-  Rect,
-  ChartData,
-  ChartInfo,
-  getMaxValue
-} from "./ChartsUtil";
-
-interface BarChartComponentData {
-  highlighted: number;
-}
-
-const props = {
-  chartInfo: { type: Object, default: () => {} },
-  svgInternalWidth: { type: Number, default: 4 },
-  svgInternalHeight: { type: Number, default: 2 },
-  barWidthPercentage: { type: Number, default: 90 },
-  horizontalGrid: { type: Number, default: 6 }
-};
-
-export default Vue.extend({
-  name: "BarChart",
-  props,
-  data(): BarChartComponentData {
-    return {
-      highlighted: -1
-    };
-  },
-  computed: {
-    viewBox(): string {
-      return `0 0 ${this.svgInternalWidth} ${this.svgInternalHeight}`;
-    },
-    info(): ChartInfo {
-      return <ChartInfo>this.chartInfo;
-    },
-    total(): number {
-      return this.info.data
-        ? this.info.data.reduce((acc: number, d: ChartData) => acc + d.value, 0)
-        : 0;
-    },
-    labels(): string[] {
-      return this.total && this.info.data
-        ? this.info.data.map(
-            (d: ChartData, index: number) => `${d.name} (${d.value})`
-          )
-        : [];
-    },
-    horizontalGridlines(): number[] {
-      const lineOffset = this.svgInternalHeight / this.horizontalGrid;
-      return Array.from(Array(this.horizontalGrid).keys())
-        .map((i: number) => i * lineOffset)
-        .reverse();
-    },
-    pathData(): BarChartData {
-      return this.total && this.info.data
-        ? this.info.data.reduce(
-            (acc: BarChartData, d: ChartData, index: number) => {
-              const rect: Rect = {
-                x: this.xOffset(index),
-                y: this.yOffset(d.value),
-                width: this.width(),
-                height: this.height(d.value)
-              };
-
-              return {
-                start: acc.start,
-                data: [...acc.data, rect]
-              };
-            },
-            {
-              start: 0,
-              data: []
-            }
-          )
-        : {
-            start: 0,
-            data: []
-          };
-    }
-  },
-  methods: {
-    getFillColor(index: number) {
-      return chartColors[index];
-    },
-    getGridNumber(index: number) {
-      return Math.round((this.maxValue() / this.horizontalGrid) * (index + 1));
-    },
-    highlight(index: number, set: boolean) {
-      this.highlighted = set ? index : -1;
-    },
-    maxValue(): number {
-      return getMaxValue(
-        Math.max.apply(this, this.info.data.map((d: ChartData) => d.value))
-      );
-    },
-    width(): number {
-      return (
-        (this.svgInternalWidth / this.info.data.length) *
-        (this.barWidthPercentage / 100)
-      );
-    },
-    height(value: number): number {
-      return (this.svgInternalHeight * value) / this.maxValue();
-    },
-    xOffset(index: number): number {
-      return (
-        this.width() * index +
-        (this.width() * (index + 1) * (100 - this.barWidthPercentage)) / 100
-      );
-    },
-    yOffset(value: number) {
-      return this.svgInternalHeight - this.height(value);
-    }
-  }
-});
-</script>

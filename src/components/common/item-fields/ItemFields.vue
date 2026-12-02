@@ -1,3 +1,169 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useStore } from "vuex";
+import Choice from "@/components/common/choice/Choice.vue";
+import ListInput from "@/components/common/list-input/ListInput.vue";
+import { WatchItemFactory, type WatchlistItems } from "@/services/WatchItemFactory";
+import omdbService from "@/services/OMDBService";
+import { WatchlistType } from "@/core/models/BaseModel";
+import { Season } from "@/models/SeasonModel";
+import { DateTimeUtil } from "@/core/util/DateTimeUtil";
+import { Series } from "@/models/SeriesModel";
+import { ResultItem } from "@/models/ResultItemModel";
+import { Results } from "@/models/ResultsModel";
+
+const props = defineProps<{ modelValue?: WatchlistItems }>();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: WatchlistItems): void;
+}>();
+const store = useStore<any>();
+const item = ref<any>(WatchItemFactory.create(props.modelValue as any));
+const searching = ref(false);
+const updating = ref(false);
+const suggestions = ref<any[]>([]);
+const count = ref(0);
+const types = computed(() =>
+  WatchItemFactory.getTypeList().filter(
+    (type) => type.value !== WatchlistType.Franchise
+  )
+);
+const seasons = computed<Season[]>(() =>
+  item.value instanceof Series ? item.value.seasons : []
+);
+
+watch(
+  () => props.modelValue,
+  () => {
+    item.value = WatchItemFactory.create(props.modelValue as any);
+  },
+  { deep: true }
+);
+
+watch(
+  () => item.value.type,
+  (type) => {
+    WatchItemFactory.change(item.value, type).then((changedItem: any) => {
+      item.value = changedItem;
+      update();
+    });
+  }
+);
+
+function update() {
+  emit("update:modelValue", item.value);
+}
+
+function search() {
+  const messageId = store.dispatch("info", "Searching OMDB...");
+  searching.value = true;
+  if (item.value && item.value.title) {
+    searching.value = true;
+    const year =
+      item.value.type !== WatchlistType.Franchise
+        ? item.value.year
+        : DateTimeUtil.year();
+    omdbService.search(item.value.title, year ? year : null).then(
+      (res: Results) => {
+        store.dispatch("dismiss", messageId);
+        searching.value = false;
+        suggestions.value = res.results;
+        count.value = res.count;
+      },
+      () => {
+        searching.value = false;
+      }
+    );
+  }
+}
+
+function clear() {
+  suggestions.value = [];
+  count.value = 0;
+}
+
+function choose(suggestion: { imdbID: string }) {
+  const imdbID = suggestion.imdbID;
+  const date_added = item.value.date_added;
+  searching.value = true;
+  suggestions.value = [];
+
+  const messageId = store.dispatch(
+    "info",
+    `Retrieving OMDB data for '${item.value.title}'`
+  );
+  omdbService.get(imdbID).then(
+    (data: ResultItem) => {
+      searching.value = false;
+      WatchItemFactory.change(item.value, data.type).then((changedItem: any) => {
+        const year = data.year;
+
+        changedItem.previousImdbID = changedItem.imdbID;
+        changedItem.imdbID = data.imdbID;
+        changedItem.title = data.title;
+        changedItem.date_added = date_added;
+        changedItem.actors = data.actors;
+        if (isMovie(changedItem)) {
+          changedItem.plot = data.plot;
+          changedItem.director = data.director;
+          changedItem.length = data.runtime;
+        } else if (isGame(changedItem)) {
+          changedItem.plot = data.plot;
+        }
+        if (isSeries(changedItem)) {
+          changedItem.plot = data.plot;
+          changedItem.addSeason(year);
+        } else {
+          changedItem.year = year;
+        }
+        item.value = changedItem;
+        store.dispatch("dismiss", messageId);
+        update();
+      });
+    },
+    () => {
+      searching.value = false;
+    }
+  );
+}
+
+function isDocumentary(value: any): boolean {
+  return value.type === WatchlistType.Documentary;
+}
+
+function isGame(value: any): boolean {
+  return value.type === WatchlistType.Game;
+}
+
+function isMovie(value: any): boolean {
+  return value.type === WatchlistType.Movie;
+}
+
+function isSeries(value: any): boolean {
+  return value.type === WatchlistType.Series;
+}
+
+async function updateSeasons(_season: any, nr?: number) {
+  store.dispatch(
+    "info",
+    `Updating seasons from OMDB '${item.value.title}'`
+  );
+  updating.value = true;
+  const seasons = await omdbService.updateSeasons(item.value as Series);
+  updating.value = false;
+  update();
+  (item.value as Series).seasons = seasons;
+}
+
+function addSeason(year: string | number) {
+  (item.value as Series).addSeason(year ? parseInt(String(year)) + 1 : null);
+  update();
+}
+
+function getTypeName(value: any) {
+  return WatchItemFactory.getTypeName(value);
+}
+</script>
+
 <template>
   <section class="item-fields">
     <div class="form-item form-item-required">
@@ -25,13 +191,13 @@
           v-focus
           placeholder="Title"
           v-model="item.title"
-          @keyup.escape="clear"
+          @keyup.esc="clear"
           @input="update"
         />
         <button
           class="search-button action"
           type="button"
-          @click="search($event)"
+          @click="search"
           :disabled="searching || !item.title"
         >
           <i class="icon icon-search" v-show="!searching"></i>
@@ -86,7 +252,7 @@
       <input type="text" placeholder="..." v-model="item.publisher" @input="update" />
     </div>
     <ul class="series-list" v-if="isSeries(item)">
-      <li v-for="(season, index) in item.seasons" :key="season.nr">
+      <li v-for="(season, index) in seasons" :key="season.nr">
         <div class="form-item form-item-required">
           <label>
             Season
@@ -96,7 +262,7 @@
             <input
               type="number"
               required="true"
-              :placeholder="2017 + index"
+              :placeholder="String(2017 + index)"
               class="year"
               v-model.number="season.year"
             />
@@ -129,186 +295,6 @@
       <input type="checkbox" id="item.finished" v-model="item.finished" @input="update" />
       <label for="item.finished">Finished</label>
     </div>
-    <list-input :label="'Actors'" :placeholder="'Actor'" v-model="item.actors" @input="update"></list-input>
+    <list-input :label="'Actors'" :placeholder="'Actor'" v-model="item.actors" @update:model-value="update"></list-input>
   </section>
 </template>
-<script lang="ts">
-import Vue from 'vue';
-import Choice from '@/components/common/choice/Choice.vue';
-import ListInput from '@/components/common/list-input/ListInput.vue';
-import { WatchItemFactory, WatchlistItems } from '@/services/WatchItemFactory';
-import watchlistService from '@/services/WatchlistService';
-import omdbService from '@/services/OMDBService';
-import { WatchlistType } from '@/core/models/BaseModel';
-import { Season } from '@/models/SeasonModel';
-import { DateTimeUtil } from '@/core/util/DateTimeUtil';
-import { Series } from '@/models/SeriesModel';
-import { ResultItem } from '@/models/ResultItemModel';
-import { Results } from '@/models/ResultsModel';
-
-interface ItemFieldsData {
-  item: WatchlistItems;
-  searching: boolean;
-  updating: boolean;
-  suggestions: any[];
-  count: number;
-}
-
-export default Vue.extend({
-  name: 'ItemFields',
-  props: {
-    value: {
-      type: Object,
-    },
-  },
-  data(): ItemFieldsData {
-    return {
-      item: WatchItemFactory.create(this.value),
-      searching: false,
-      updating: false,
-      suggestions: [],
-      count: 0,
-    };
-  },
-  computed: {
-    types() {
-      return WatchItemFactory.getTypeList().filter(
-        (item) => item.value !== WatchlistType.Franchise,
-      );
-    },
-  },
-  watch: {
-    value: {
-      // handle parent component updates to value
-      handler() {
-        this.item = WatchItemFactory.create(this.value);
-      },
-      deep: true,
-    },
-    'item.type': function(type) {
-      WatchItemFactory.change(this.item, type).then((item: any) => {
-        this.item = item;
-        this.update();
-      });
-    },
-  },
-  methods: {
-    // update parent component item
-    update() {
-      this.$emit('input', this.item);
-    },
-    search() {
-      const messageId = this.$store.dispatch('info', 'Searching OMDB...');
-      this.searching = true;
-      // don't find without a name
-      if (this.item && this.item.title) {
-        this.searching = true;
-        const year =
-          this.item.type !== WatchlistType.Franchise
-            ? this.item.year
-            : DateTimeUtil.year();
-        omdbService.search(this.item.title, year ? year : null).then(
-          (res: Results) => {
-            this.$store.dispatch('dismiss', messageId);
-            this.searching = false;
-            this.suggestions = res.results;
-            this.count = res.count;
-          },
-          () => {
-            this.searching = false;
-          },
-        );
-      }
-    },
-    clear() {
-      this.suggestions = [];
-      this.count = 0;
-    },
-    choose(suggestion: { imdbID: string }) {
-      let imdbID = suggestion.imdbID,
-        date_added = this.item.date_added;
-      this.searching = true;
-      this.suggestions = [];
-
-      const messageId = this.$store.dispatch(
-        'info',
-        `Retrieving OMDB data for '${this.item.title}'`,
-      );
-      // first use the omdb api to get the full data for the movie, series or game
-      omdbService.get(imdbID).then(
-        (data: ResultItem) => {
-          this.searching = false;
-          WatchItemFactory.change(this.item, data.type).then((item: any) => {
-            let year = data.year;
-
-            item.previousImdbID = item.imdbID;
-            item.imdbID = data.imdbID;
-            item.title = data.title;
-            item.date_added = date_added;
-            item.actors = data.actors;
-            if (this.isMovie(item)) {
-              item.plot = data.plot;
-              item.director = data.director;
-              item.length = data.runtime;
-            } else if (this.isGame(item)) {
-              item.plot = data.plot;
-            }
-            if (this.isSeries(item)) {
-              item.plot = data.plot;
-              // add a season for the first year
-              // parse year, since values can be '2016-'
-              item.addSeason(year);
-              // try adding seasons for subsequent years
-              // while (item.seasons.length < data.seasons) {
-              //   item.addSeason(year + item.seasons.length);
-              // }
-            } else {
-              item.year = year;
-            }
-            this.item = item;
-            this.$store.dispatch('dismiss', messageId);
-            this.update();
-          });
-        },
-        () => {
-          this.searching = false;
-        },
-      );
-    },
-    isDocumentary(item: any): boolean {
-      return item.type === WatchlistType.Documentary;
-    },
-    isGame(item: any): boolean {
-      return item.type === WatchlistType.Game;
-    },
-    isMovie(item: any): boolean {
-      return item.type === WatchlistType.Movie;
-    },
-    isSeries(item: any): boolean {
-      return item.type === WatchlistType.Series;
-    },
-    async updateSeasons(season: Season, nr: number) {
-      this.$store.dispatch(
-        'info',
-        `Updating seasons from OMDB '${this.item.title}'`,
-      );
-      this.updating = true;
-      const seasons = await omdbService.updateSeasons(<Series>this.item);
-      this.updating = false;
-      this.update();
-      (<Series>this.item).seasons = seasons;
-    },
-    addSeason(year: string) {
-      (<Series>this.item).addSeason(year ? parseInt(year) + 1 : null);
-      this.update();
-    },
-    getTypeName(item: any) {
-      return WatchItemFactory.getTypeName(item);
-    },
-  },
-  components: {
-    Choice,
-    ListInput,
-  },
-});
-</script>

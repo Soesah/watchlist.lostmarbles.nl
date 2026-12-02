@@ -1,3 +1,9 @@
+<script setup lang="ts">
+import MessageLog from "@/components/common/message-log/MessageLog.vue";
+import Toolbar from "@/components/common/toolbar/Toolbar.vue";
+import Modal from "@/components/common/modal/Modal.vue";
+</script>
+
 <template>
   <div>
     <message-log name="general"></message-log>
@@ -28,20 +34,5 @@
     <footer>Carl Giesberts - 2017</footer>
   </div>
 </template>
-<script lang="ts">
-import Vue from "vue";
-import MessageLog from "@/components/common/message-log/MessageLog.vue";
-import Toolbar from "@/components/common/toolbar/Toolbar.vue";
-import Modal from "@/components/common/modal/Modal.vue";
-
-export default Vue.extend({
-  name: "WatchlistApp",
-  components: {
-    MessageLog,
-    Toolbar,
-    Modal
-  }
-});
-</script>
 
 <style lang="less" src="./css/less/watchlist.less"></style>

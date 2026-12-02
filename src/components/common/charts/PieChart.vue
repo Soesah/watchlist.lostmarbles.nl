@@ -1,3 +1,50 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import {
+  chartColors,
+  percentageToSVGSlice,
+  type ChartData,
+  type ChartInfo
+} from "./ChartsUtil";
+
+const props = withDefaults(
+  defineProps<{ chartInfo?: ChartInfo }>(),
+  { chartInfo: () => ({} as ChartInfo) }
+);
+const highlighted = ref(-1);
+const total = computed(() =>
+  props.chartInfo.data
+    ? props.chartInfo.data.reduce(
+        (acc: number, data: ChartData) => acc + data.value,
+        0
+      )
+    : 0
+);
+const labels = computed(() =>
+  total.value && props.chartInfo.data
+    ? props.chartInfo.data.map(
+        (data: ChartData) =>
+          `${data.name} (${Math.round((data.value / total.value) * 100)}%)`
+      )
+    : []
+);
+const pathData = computed<string[]>(() =>
+  total.value && props.chartInfo.data
+    ? percentageToSVGSlice(
+        props.chartInfo.data.map((data: ChartData) => data.value / total.value)
+      )
+    : []
+);
+
+function getFillColor(index: number) {
+  return chartColors[index];
+}
+
+function highlight(index: number, set: boolean) {
+  highlighted.value = set ? index : -1;
+}
+</script>
+
 <template>
   <div class="pie-chart">
     <div class="chart">
@@ -33,66 +80,3 @@
     </div>
   </div>
 </template>
-<script lang="ts">
-import Vue from "vue";
-import {
-  chartColors,
-  percentageToSVGSlice,
-  ChartData,
-  ChartInfo
-} from "./ChartsUtil";
-
-interface PieChartComponentData {
-  highlighted: number;
-}
-
-const props = {
-  chartInfo: { type: Object, default: () => {} }
-};
-
-export default Vue.extend({
-  name: "PieChart",
-  props,
-  data(): PieChartComponentData {
-    return {
-      highlighted: -1
-    };
-  },
-  computed: {
-    total(): number {
-      const info = <ChartInfo>this.chartInfo;
-
-      return info.data
-        ? info.data.reduce((acc: number, d: ChartData) => acc + d.value, 0)
-        : 0;
-    },
-    labels(): string[] {
-      const info = <ChartInfo>this.chartInfo;
-
-      return this.total && info.data
-        ? info.data.map(
-            (d: ChartData, index: number) =>
-              `${d.name} (${Math.round((d.value / this.total) * 100)}%)`
-          )
-        : [];
-    },
-    pathData(): string[] | false {
-      const info = <ChartInfo>this.chartInfo;
-
-      return this.total && info.data
-        ? percentageToSVGSlice(
-            info.data.map((d: ChartData) => d.value / this.total)
-          )
-        : [];
-    }
-  },
-  methods: {
-    getFillColor(index: number) {
-      return chartColors[index];
-    },
-    highlight(index: number, set: boolean) {
-      this.highlighted = set ? index : -1;
-    }
-  }
-});
-</script>

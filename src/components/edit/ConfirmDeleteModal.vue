@@ -1,69 +1,28 @@
-<script lang="ts">
-import Vue, { VNode } from "vue";
-
-export default Vue.extend({
-  props: {
-    data: {
-      type: Object
-    }
-  },
-  methods: {
-    confirm() {
-      this.data.confirm();
-      this.$emit("close");
-    },
-    cancel() {
-      if (this.data.cancel) {
-        this.data.cancel();
-      }
-      this.$emit("close");
-    }
-  },
-  render: function(h: Function): VNode {
-    return h(
-      "section",
-      {
-        class: "modal-content"
-      },
-      [
-        h("h2", "Delete"),
-        h("p", ["Are you sure you want to delete ", h("span", this.data.name)]),
-        h(
-          "div",
-          {
-            class: "buttons"
-          },
-          [
-            h(
-              "button",
-              {
-                class: "danger",
-                attrs: {
-                  type: "button"
-                },
-                on: {
-                  click: this.confirm
-                }
-              },
-              [h("span", "Confirm")]
-            ),
-            h(
-              "button",
-              {
-                class: "option",
-                attrs: {
-                  type: "button"
-                },
-                on: {
-                  click: this.cancel
-                }
-              },
-              [h("span", "Cancel")]
-            )
-          ]
-        )
-      ]
-    );
-  }
-});
+<script setup lang="ts">
+interface ConfirmData {
+  name: string;
+  confirm: () => void;
+  cancel?: () => void;
+}
+const props = defineProps<{ data: ConfirmData }>();
+const emit = defineEmits<{ (event: 'close'): void }>();
+function confirm() {
+  props.data.confirm();
+  emit('close');
+}
+function cancel() {
+  props.data.cancel?.();
+  emit('close');
+}
 </script>
+
+<template>
+  <section class="modal-content">
+    <h2>Delete</h2>
+    <p>Are you sure you want to delete <span>{{ data.name }}</span></p>
+    <div class="buttons">
+      <button class="danger" type="button" @click="confirm"><span>Confirm</span></button>
+      <button class="option" type="button" @click="cancel"><span>Cancel</span></button>
+    </div>
+  </section>
+</template>

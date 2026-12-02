@@ -1,3 +1,12 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { useStore } from "vuex";
+import Version from "@/components/common/version/Version.vue";
+
+const store = useStore();
+const navigation = computed(() => store.state.navigation);
+</script>
+
 <template>
   <nav class="toolbar">
     <slot></slot>
@@ -18,18 +27,3 @@
     <version></version>
   </nav>
 </template>
-<script lang="ts">
-import Vue from "vue";
-import Version from "@/components/common/version/Version.vue";
-import { mapState } from "vuex";
-
-export default Vue.extend({
-  name: "Toolbar",
-  computed: {
-    ...mapState(["navigation"])
-  },
-  components: {
-    Version
-  }
-});
-</script>

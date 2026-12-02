@@ -1,3 +1,85 @@
+<script setup lang="ts">
+import { ref, watch } from "vue";
+import type { Type } from "@/services/WatchItemFactory";
+
+const props = defineProps<{
+  modelValue?: number | string | null;
+  items: Type[];
+}>();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: number | string | null): void;
+}>();
+const item = ref<number | string | null>(null);
+const open = ref(false);
+const focussed = ref(0);
+
+watch(
+  () => props.modelValue,
+  (value) => {
+    item.value = value ?? null;
+  }
+);
+
+function update() {
+  emit("update:modelValue", item.value);
+}
+
+function toggleList() {
+  open.value = !open.value;
+  focussed.value = open.value ? 0 : -1;
+}
+
+function close() {
+  open.value = false;
+}
+
+function blur() {
+  setTimeout(() => close(), 250);
+}
+
+function choose() {
+  if (open.value) {
+    chooseItem(focussed.value);
+  }
+}
+
+function chooseItem(index: number) {
+  const selected = props.items[index];
+  item.value = selected ? selected.value : null;
+  update();
+  close();
+}
+
+function getName(_value: number | string | null): string {
+  const selected = props.items.find(
+    (option) => option.value === props.modelValue
+  );
+  return selected ? selected.name : "";
+}
+
+function focusClass(index: number) {
+  return index === focussed.value ? "choice-focus" : "";
+}
+
+function next() {
+  if (!open.value) {
+    toggleList();
+    return;
+  }
+  focussed.value++;
+  if (focussed.value > props.items.length - 1) {
+    focussed.value = 0;
+  }
+}
+
+function previous() {
+  focussed.value--;
+  if (focussed.value < 0) {
+    focussed.value = props.items.length - 1;
+  }
+}
+</script>
+
 <template>
   <div :class="['choice-input ', {'choice-input-open': open}]">
     <input
@@ -29,100 +111,10 @@
         v-for="(item, index) in items"
         :key="item.name"
         :class="focusClass(index)"
-        :value="item.type"
+        :value="item.value"
         v-text="item.name"
         @click.stop.prevent="chooseItem(index)"
       ></li>
     </ul>
   </div>
 </template>
-<script lang="ts">
-import Vue from "vue";
-import { Type } from "@/services/WatchItemFactory";
-
-interface ChoiceState {
-  item: number | string | null;
-  open: boolean;
-  focussed: number;
-}
-interface ChoiceProps {
-  value: any;
-  items: boolean;
-}
-
-const props = {
-  value: {
-    type: Number
-  },
-  items: {
-    type: Array as () => Type[]
-  }
-};
-
-export default Vue.extend({
-  name: "Choice",
-  props,
-  data(): ChoiceState {
-    return {
-      item: null,
-      open: false,
-      focussed: 0
-    };
-  },
-  watch: {
-    value() {
-      this.item = this.value;
-    }
-  },
-  methods: {
-    update() {
-      this.$emit("input", this.item);
-    },
-    toggleList() {
-      this.open = !this.open;
-      this.focussed = this.open ? 0 : -1;
-    },
-    close() {
-      this.open = false;
-    },
-    blur() {
-      // prevent the blur from closing before a choose function has had time to work
-      setTimeout(() => this.close(), 250);
-    },
-    choose() {
-      if (this.open) {
-        this.chooseItem(this.focussed);
-      }
-    },
-    chooseItem(index: number) {
-      const item = this.items[index];
-      this.item = item ? item.value : null;
-      this.update();
-      this.close();
-    },
-    getName(item: Type): string {
-      const it = this.items.find((item: Type) => item.value === this.value);
-      return it ? it.name : "";
-    },
-    focusClass(index: number) {
-      return index === this.focussed ? "choice-focus" : "";
-    },
-    next() {
-      if (!this.open) {
-        this.toggleList();
-        return;
-      }
-      this.focussed++;
-      if (this.focussed > this.items.length - 1) {
-        this.focussed = 0;
-      }
-    },
-    previous() {
-      this.focussed--;
-      if (this.focussed < 0) {
-        this.focussed = this.items.length - 1;
-      }
-    }
-  }
-});
-</script>

@@ -1,3 +1,25 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref } from "vue";
+import { modalEvents, type ModalData } from "@/components/common/modal/modal";
+
+const data = ref<ModalData | null>(null);
+const show = computed(() => !!data.value);
+const open = (modalData: ModalData) => {
+  data.value = modalData;
+};
+const close = () => {
+  data.value = null;
+};
+
+modalEvents.on("openModal", open);
+modalEvents.on("closeModal", close);
+
+onBeforeUnmount(() => {
+  modalEvents.off("openModal", open);
+  modalEvents.off("closeModal", close);
+});
+</script>
+
 <template>
   <div class="modal-container" v-if="data">
     <section class="modal" :class="{show: show}">
@@ -5,33 +27,3 @@
     </section>
   </div>
 </template>
-
-<script lang="ts">
-import Vue from "vue";
-
-export default Vue.extend({
-  name: "Modal",
-  data() {
-    return {
-      data: null
-    };
-  },
-  computed: {
-    show(): boolean {
-      return !!this.data;
-    }
-  },
-  created() {
-    this.$store.state.event.$on("openModal", this.open);
-    this.$store.state.event.$on("closeModal", this.close);
-  },
-  methods: {
-    open(data: any) {
-      this.data = data;
-    },
-    close() {
-      this.data = null;
-    }
-  }
-});
-</script>

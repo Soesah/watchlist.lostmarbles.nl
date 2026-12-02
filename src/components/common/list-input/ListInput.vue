@@ -1,3 +1,54 @@
+<script setup lang="ts">
+import { ref, watch } from "vue";
+
+const props = withDefaults(
+  defineProps<{
+    label?: string;
+    placeholder?: string;
+    modelValue?: string[];
+  }>(),
+  {
+    label: "Label",
+    modelValue: () => []
+  }
+);
+const emit = defineEmits<{
+  (event: "update:modelValue", value: string[]): void;
+}>();
+
+function getList(): string[] {
+  let list = props.modelValue;
+  if (!list.length) {
+    list = [""];
+  }
+  return list;
+}
+
+const items = ref<string[]>([...getList()]);
+
+watch(
+  () => props.modelValue,
+  () => {
+    items.value = [...getList()];
+  }
+);
+
+function update() {
+  let list = items.value;
+  if (list.join() === "") {
+    list = [];
+  }
+  emit("update:modelValue", list);
+}
+
+function addItem() {
+  items.value.push("");
+  update();
+}
+
+update();
+</script>
+
 <template>
   <div class="form-item">
     <label v-text="label"></label>
@@ -16,69 +67,3 @@
     </ul>
   </div>
 </template>
-<script lang="ts">
-import Vue from "vue";
-
-interface ListInputData {
-  items: string[];
-}
-
-const props = {
-  label: {
-    type: String,
-    default: "Label"
-  },
-  placeholder: {
-    type: String
-  },
-  value: {
-    type: Array,
-    default: []
-  }
-};
-
-export default Vue.extend({
-  name: "ListInput",
-  props,
-  data(): ListInputData {
-    return {
-      items: []
-    };
-  },
-  created() {
-    this.items = this.getList();
-    this.update();
-  },
-  watch: {
-    value: {
-      // handle parent component updates to value
-      handler() {
-        this.items = this.getList();
-      }
-    }
-  },
-  methods: {
-    getList(): string[] {
-      let list = this.value as string[];
-
-      if (!list.length) {
-        list = [""];
-      }
-
-      return list;
-    },
-    // update parent component item
-    update() {
-      let list = this.items;
-      if (list.join() === "") {
-        list = [];
-      }
-      this.$emit("input", list);
-    },
-    addItem() {
-      this.items.push("");
-      this.update();
-    }
-  }
-});
-</script>

@@ -1,3 +1,85 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { useStore } from "vuex";
+import { WatchItemFactory, type WatchlistItems } from "@/services/WatchItemFactory";
+import { Franchise } from "@/models/FranchiseModel";
+
+const props = defineProps<{ modelValue?: Franchise }>();
+const emit = defineEmits<{
+  (event: "update:modelValue", value: Franchise): void;
+}>();
+const store = useStore<any>();
+const franchise = ref<Franchise>(
+  WatchItemFactory.create(props.modelValue as any) as Franchise
+);
+const search = ref("");
+const suggestions = ref<any[]>([]);
+const choice = ref<WatchlistItems | null>(null);
+const items = computed(() => store.getters.franchiseItems(franchise.value.items));
+
+watch(
+  () => props.modelValue,
+  () => {
+    franchise.value = WatchItemFactory.create(props.modelValue as any) as Franchise;
+  },
+  { deep: true }
+);
+
+function update() {
+  emit("update:modelValue", franchise.value);
+}
+
+function searchItem() {
+  if (search.value) {
+    suggestions.value = store.getters.searchItems(
+      search.value,
+      franchise.value.items
+    );
+  } else {
+    suggestions.value = [];
+  }
+}
+
+function clear() {
+  choice.value = null;
+  suggestions.value = [];
+}
+
+function chooseItem(evt: Event, item: any) {
+  choice.value = item;
+  search.value = "";
+  evt.preventDefault();
+}
+
+function chooseAll(evt: Event) {
+  suggestions.value.forEach((suggestion) => {
+    franchise.value.addItem(suggestion);
+  });
+  update();
+  search.value = "";
+  searchItem();
+  evt.preventDefault();
+}
+
+function addItem() {
+  if (choice.value !== null) {
+    const item = choice.value;
+    franchise.value.addItem(item);
+    update();
+    searchItem();
+  }
+  choice.value = null;
+}
+
+function removeItem(item: any) {
+  franchise.value.removeItem(item);
+}
+
+function getTypeName(item: any) {
+  return WatchItemFactory.getTypeName(item);
+}
+</script>
+
 <template>
   <section class="item-fields">
     <div class="form-item form-item-required">
@@ -14,7 +96,7 @@
     <div class="form-item form-item-name">
       <label>Search</label>
       <div class="form-input-group">
-        <input type="text" v-if="choice" name="name" @keydown.escape="clear" v-model="choice.title" />
+        <input type="text" v-if="choice" name="name" @keydown.esc="clear" v-model="choice.title" />
         <input
           type="text"
           v-if="!choice"
@@ -27,7 +109,7 @@
         <button
           class="search-button action"
           type="button"
-          @click="addItem($event)"
+          @click="addItem"
           :disabled="!choice"
         >
           <i class="icon icon-plus"></i>
@@ -59,96 +141,3 @@
     </div>
   </section>
 </template>
-<script lang="ts">
-import Vue from 'vue';
-import { WatchItemFactory, WatchlistItems } from '@/services/WatchItemFactory';
-import { Franchise } from '@/models/FranchiseModel';
-
-interface FranchiseItemFieldsData {
-  franchise: Franchise;
-  search: string;
-  suggestions: any[];
-  choice: WatchlistItems | null;
-}
-
-export default Vue.extend({
-  name: 'FranchiseItemFields',
-  props: {
-    value: {
-      type: Object,
-    },
-  },
-  data(): FranchiseItemFieldsData {
-    return {
-      franchise: <Franchise>WatchItemFactory.create(this.value),
-      search: '',
-      suggestions: [],
-      choice: null,
-    };
-  },
-  computed: {
-    items() {
-      return this.$store.getters.franchiseItems((this as any).franchise.items);
-    },
-  },
-  watch: {
-    value: {
-      // handle parent component updates to value
-      handler() {
-        this.franchise = <Franchise>WatchItemFactory.create(this.value);
-      },
-      deep: true,
-    },
-  },
-  methods: {
-    // update parent component item
-    update() {
-      this.$emit('input', this.franchise);
-    },
-    searchItem() {
-      // don't find without a name
-      if (this.search) {
-        this.suggestions = this.$store.getters.searchItems(
-          this.search,
-          this.franchise.items,
-        );
-      } else {
-        this.suggestions = [];
-      }
-    },
-    clear() {
-      this.choice = null;
-      this.suggestions = [];
-    },
-    chooseItem(evt: Event, item: any) {
-      this.choice = item;
-      this.search = '';
-      evt.preventDefault();
-    },
-    chooseAll(evt: Event) {
-      this.suggestions.forEach((suggestion) => {
-        this.franchise.addItem(suggestion);
-      });
-      this.update();
-      this.search = '';
-      this.searchItem();
-      evt.preventDefault();
-    },
-    addItem() {
-      if (this.choice !== null) {
-        const item = this.choice;
-        this.franchise.addItem(item);
-        this.update();
-        this.searchItem();
-      }
-      this.choice = null;
-    },
-    removeItem(item: any) {
-      this.franchise.removeItem(item);
-    },
-    getTypeName(item: any) {
-      return WatchItemFactory.getTypeName(item);
-    },
-  },
-});
-</script>
