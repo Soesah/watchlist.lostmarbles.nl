@@ -10,12 +10,19 @@ import (
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/middlewares"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/joho/godotenv"
 )
 
 func main() {
 
 	config.Init()
 	conf := config.Get()
+
+	if conf.IsDev() {
+		godotenv.Load()
+		config.Init()
+		conf = config.Get()
+	}
 
 	r := chi.NewRouter()
 
