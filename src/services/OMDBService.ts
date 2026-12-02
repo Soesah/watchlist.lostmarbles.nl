@@ -26,7 +26,7 @@ class OMDbApiService extends BaseService {
 
   request(url: string, Model: any): any {
     return new Promise((resolve, reject) => {
-      this.$http.get(url).then(
+      this.ajax.get(url).then(
         response => {
           let data = response.data;
           if (data instanceof Array) {

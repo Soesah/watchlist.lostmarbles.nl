@@ -31,7 +31,7 @@ export class WatchlistService extends BaseService {
       if (this.items.length) {
         resolve(this.items);
       } else {
-        this.$http
+        this.ajax
           .get(`${this.path}/list`)
           .then((response) => {
             this.items = response.data.map((item: WatchlistItem) =>
@@ -46,7 +46,7 @@ export class WatchlistService extends BaseService {
 
   async create(item: WatchlistItems): Promise<WatchlistResponse> {
     const type = WatchItemFactory.getTypeName(item).toLowerCase();
-    const response = await this.$http.post(`${this.path}/${type}`, item);
+    const response = await this.ajax.post(`${this.path}/${type}`, item);
     const status = response.status === STATUS_OK;
     return {
       status,
@@ -57,7 +57,7 @@ export class WatchlistService extends BaseService {
 
   async store(item: WatchlistItems): Promise<WatchlistResponse> {
     const type = WatchItemFactory.getTypeName(item).toLowerCase();
-    const response = await this.$http.put(
+    const response = await this.ajax.put(
       `${this.path}/${type}/${item.previousImdbID || item.imdbID}`,
       item,
     );
@@ -71,7 +71,7 @@ export class WatchlistService extends BaseService {
 
   async remove(item: WatchlistItems): Promise<WatchlistResponse> {
     const type = WatchItemFactory.getTypeName(item).toLowerCase();
-    const response = await this.$http.delete(
+    const response = await this.ajax.delete(
       `${this.path}/${type}/${item.imdbID}`,
     );
     const status = response.status === STATUS_OK;
@@ -90,7 +90,7 @@ export class WatchlistService extends BaseService {
           : 'watched'
         : 'watched';
     const type = WatchItemFactory.getTypeName(item).toLowerCase();
-    const response = await this.$http.put(
+    const response = await this.ajax.put(
       `${this.path}/${type}/${watched}/${item.imdbID}`,
       item,
     );
@@ -108,7 +108,7 @@ export class WatchlistService extends BaseService {
     season: Season,
   ): Promise<WatchlistResponse> {
     const watched = season.watched ? 'not-watched' : 'watched';
-    const response = await this.$http.put(
+    const response = await this.ajax.put(
       `${this.path}/series/${watched}/${item.imdbID}/season/${season.nr}`,
       null,
     );
@@ -126,7 +126,7 @@ export class WatchlistService extends BaseService {
     episode: Episode,
   ): Promise<WatchlistResponse> {
     const watched = episode.watched ? 'not-watched' : 'watched';
-    const response = await this.$http.put(
+    const response = await this.ajax.put(
       `${this.path}/series/${watched}/${item.imdbID}/season/${
         season.nr
       }/episode/${episode.nr}`,

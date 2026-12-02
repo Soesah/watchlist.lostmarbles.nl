@@ -1,10 +1,9 @@
-import axios, { AxiosStatic } from 'axios';
+import ajax from '@/core/services/ajax';
 
 export class BaseService {
-  public $http: AxiosStatic;
+  public ajax: typeof ajax;
 
   constructor() {
-    // set up axios proxy to allow requests
-    this.$http = axios;
+    this.ajax = ajax;
   }
 }
