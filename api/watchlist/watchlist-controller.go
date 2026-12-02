@@ -2,19 +2,10 @@ package watchlist
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/models"
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/storage"
-)
-
-var (
-	errNoMoviesToSave        = errors.New("No movies to save")
-	errNoSeriesToSave        = errors.New("No series to save")
-	errNoDocumentariesToSave = errors.New("No documentaries to save")
-	errNoGamesToSave         = errors.New("No games to save")
-	errNoFranchisesToSave    = errors.New("No franchises to save")
 )
 
 // LoadMovies loads the movies
@@ -39,8 +30,8 @@ func LoadMovies(r *http.Request) ([]models.Movie, error) {
 // StoreMovies stores the movies
 func StoreMovies(movies []models.Movie, r *http.Request) error {
 
-	if len(movies) == 0 {
-		return errNoMoviesToSave
+	if movies == nil {
+		movies = []models.Movie{}
 	}
 
 	data, err := json.MarshalIndent(movies, "", "  ")
@@ -80,8 +71,8 @@ func LoadSeries(r *http.Request) ([]models.Series, error) {
 // StoreSeries stores the series
 func StoreSeries(series []models.Series, r *http.Request) error {
 
-	if len(series) == 0 {
-		return errNoSeriesToSave
+	if series == nil {
+		series = []models.Series{}
 	}
 
 	data, err := json.MarshalIndent(series, "", "  ")
@@ -121,8 +112,8 @@ func LoadDocumentaries(r *http.Request) ([]models.Documentary, error) {
 // StoreDocumentaries stores the documentaries
 func StoreDocumentaries(documentaries []models.Documentary, r *http.Request) error {
 
-	if len(documentaries) == 0 {
-		return errNoDocumentariesToSave
+	if documentaries == nil {
+		documentaries = []models.Documentary{}
 	}
 
 	data, err := json.MarshalIndent(documentaries, "", "  ")
@@ -162,8 +153,8 @@ func LoadGames(r *http.Request) ([]models.Game, error) {
 // StoreGames stores the games
 func StoreGames(games []models.Game, r *http.Request) error {
 
-	if len(games) == 0 {
-		return errNoGamesToSave
+	if games == nil {
+		games = []models.Game{}
 	}
 
 	data, err := json.MarshalIndent(games, "", "  ")
@@ -203,8 +194,8 @@ func LoadFranchises(r *http.Request) ([]models.Franchise, error) {
 // StoreFranchises stores the franchises
 func StoreFranchises(franchises []models.Franchise, r *http.Request) error {
 
-	if len(franchises) == 0 {
-		return errNoFranchisesToSave
+	if franchises == nil {
+		franchises = []models.Franchise{}
 	}
 
 	data, err := json.MarshalIndent(franchises, "", "  ")

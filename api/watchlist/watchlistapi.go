@@ -100,6 +100,9 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 
 	var item interface{}
 	var watched string
+	if itemType != typeMOVIE && itemType != typeDOCUMENTARY && itemType != typeGAME {
+		return nil, "", errors.New("Unsupported item type")
+	}
 
 	if itemType == typeMOVIE {
 		var updated []models.Movie
@@ -109,17 +112,21 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 			return item, "", err
 		}
 
-		for _, item := range movies {
-			if item.ImdbID == imdbID {
-				item.Watched = !item.Watched
-				if item.Watched {
-					item.DateWatched = util.DateNow()
+		for _, movie := range movies {
+			if movie.ImdbID == imdbID {
+				movie.Watched = !movie.Watched
+				if movie.Watched {
+					movie.DateWatched = util.DateNow()
 					watched = "watched"
 				} else {
 					watched = "not watched"
 				}
+				item = movie
 			}
-			updated = append(updated, item)
+			updated = append(updated, movie)
+		}
+		if item == nil {
+			return nil, "", errMovieNotFound
 		}
 
 		err = StoreMovies(updated, r)
@@ -137,17 +144,21 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 			return item, "", err
 		}
 
-		for _, item := range documentaries {
-			if item.ImdbID == imdbID {
-				item.Watched = !item.Watched
-				if item.Watched {
-					item.DateWatched = util.DateNow()
+		for _, documentary := range documentaries {
+			if documentary.ImdbID == imdbID {
+				documentary.Watched = !documentary.Watched
+				if documentary.Watched {
+					documentary.DateWatched = util.DateNow()
 					watched = "watched"
 				} else {
 					watched = "not watched"
 				}
+				item = documentary
 			}
-			updated = append(updated, item)
+			updated = append(updated, documentary)
+		}
+		if item == nil {
+			return nil, "", errDocumentaryNotFound
 		}
 
 		err = StoreDocumentaries(updated, r)
@@ -165,17 +176,21 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 			return item, "", err
 		}
 
-		for _, item := range games {
-			if item.ImdbID == imdbID {
-				item.Played = !item.Played
-				if item.Played {
-					item.DatePlayed = util.DateNow()
+		for _, game := range games {
+			if game.ImdbID == imdbID {
+				game.Played = !game.Played
+				if game.Played {
+					game.DatePlayed = util.DateNow()
 					watched = "played"
 				} else {
 					watched = "not played"
 				}
+				item = game
 			}
-			updated = append(updated, item)
+			updated = append(updated, game)
+		}
+		if item == nil {
+			return nil, "", errGameNotFound
 		}
 
 		err = StoreGames(updated, r)
@@ -244,7 +259,7 @@ func ToggleSeriesWatched(imdbID string, set bool, r *http.Request) (models.Serie
 
 	err = StoreSeries(updated, r)
 
-	return series, watched, nil
+	return series, watched, err
 }
 
 // ToggleSeasonWatched toggles an entire season to watched/unwatched
@@ -252,6 +267,7 @@ func ToggleSeasonWatched(imdbID string, seasonNr int64, set bool, r *http.Reques
 	var updated []models.Series
 	var series models.Series
 	watched := "not watched"
+	foundSeason := false
 
 	seriess, err := LoadSeries(r)
 
@@ -266,6 +282,7 @@ func ToggleSeasonWatched(imdbID string, seasonNr int64, set bool, r *http.Reques
 
 			for _, se := range s.Seasons {
 				if se.Nr == seasonNr {
+					foundSeason = true
 					season := models.Season{
 						Year:         se.Year,
 						Nr:           se.Nr,
@@ -304,10 +321,13 @@ func ToggleSeasonWatched(imdbID string, seasonNr int64, set bool, r *http.Reques
 	if series.ImdbID == "" {
 		return series, "", errSeriesNotFound
 	}
+	if !foundSeason {
+		return series, "", errors.New("Season not found")
+	}
 
 	err = StoreSeries(updated, r)
 
-	return series, watched, nil
+	return series, watched, err
 }
 
 // ToggleEpisodeWatched toggles an episode to watched/unwatched
@@ -315,6 +335,7 @@ func ToggleEpisodeWatched(imdbID string, seasonNr int64, episodeNr int64, r *htt
 	var updated []models.Series
 	var series models.Series
 	watched := "not watched"
+	foundEpisode := false
 
 	seriess, err := LoadSeries(r)
 
@@ -337,6 +358,7 @@ func ToggleEpisodeWatched(imdbID string, seasonNr int64, episodeNr int64, r *htt
 					var updatedEpisodes []models.Episode
 					for _, ep := range se.Episodes {
 						if ep.Nr == episodeNr {
+							foundEpisode = true
 							episode := models.Episode{
 								ImdbID:       ep.ImdbID,
 								Nr:           ep.Nr,
@@ -371,10 +393,13 @@ func ToggleEpisodeWatched(imdbID string, seasonNr int64, episodeNr int64, r *htt
 	if series.ImdbID == "" {
 		return series, "", errSeriesNotFound
 	}
+	if !foundEpisode {
+		return series, "", errors.New("Episode not found")
+	}
 
 	err = StoreSeries(updated, r)
 
-	return series, watched, nil
+	return series, watched, err
 }
 
 // AddMovie adds a movie
@@ -617,21 +642,29 @@ func UpdateMovie(movie models.Movie, r *http.Request) (models.Movie, error) {
 
 // UpdateSeries updates a series
 func UpdateSeries(series models.Series, r *http.Request) (models.Series, error) {
-	var err error
-
-	// remove current data
-	if series.PreviousImdbID != "" {
-		err = DeleteSeries(series.PreviousImdbID, r)
-	} else {
-		err = DeleteSeries(series.ImdbID, r)
-	}
-
+	items, err := LoadSeries(r)
 	if err != nil {
 		return series, err
 	}
-
-	// re-add updated data
-	return AddSeries(series, r)
+	id := series.ImdbID
+	if series.PreviousImdbID != "" {
+		id = series.PreviousImdbID
+	}
+	updated := make([]models.Series, 0, len(items))
+	found := false
+	for _, item := range items {
+		if item.ImdbID == id {
+			found = true
+		} else {
+			updated = append(updated, item)
+		}
+	}
+	if !found {
+		return series, errSeriesNotFound
+	}
+	series.PreviousImdbID = ""
+	updated = append(updated, series)
+	return series, StoreSeries(updated, r)
 }
 
 // UpdateDocumentary returns a documentary

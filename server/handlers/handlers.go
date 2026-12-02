@@ -3,13 +3,14 @@ package handlers
 import (
 	"encoding/json"
 	"html/template"
+	"log"
 	"net/http"
 
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/config"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/httpext"
 )
 
-//RootHandler serves the index.html file
+// RootHandler serves the index.html file
 func RootHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html")
 	t, err := template.ParseFiles(config.Get().DistFolder + "/index.html")
@@ -19,12 +20,12 @@ func RootHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tmpl := template.Must(t, err)
-
-	tmpl.Execute(w, "")
+	if err := t.Execute(w, ""); err != nil {
+		log.Printf("Rendering index: %v", err)
+	}
 }
 
-//NotSupportedAPIHandler can be used a placehold when implementing apis
+// NotSupportedAPIHandler can be used a placehold when implementing apis
 func NotSupportedAPIHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
@@ -40,5 +41,7 @@ func NotSupportedAPIHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNotFound)
-	w.Write(data)
+	if _, err := w.Write(data); err != nil {
+		log.Printf("Writing unsupported API response: %v", err)
+	}
 }

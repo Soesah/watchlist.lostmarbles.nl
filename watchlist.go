@@ -31,6 +31,9 @@ func main() {
 	r.Get("/", handlers.RootHandler)
 
 	r.Route("/api", func(r chi.Router) {
+		r.Use(middlewares.APIAuth(conf.APIUser, conf.APIPassword))
+		r.Use(middlewares.SerializeWrites)
+		r.Use(middleware.RequestSize(1 << 20))
 
 		r.Get("/list", handlers.GetList)
 		r.Put("/series/{watched}/{imdbID}", handlers.ToggleSeriesWatched)
@@ -86,10 +89,17 @@ func main() {
 
 	http.Handle("/", r)
 
+	addr := ":8080"
 	if conf.IsDev() {
 		log.Printf("Dev server listening on port %d", 8182)
-		log.Fatal(http.ListenAndServe(":8182", r))
-	} else {
-		log.Fatal(http.ListenAndServe(":8080", r))
+		addr = ":8182"
 	}
+	server := &http.Server{
+		Addr: addr, Handler: r,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      65 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	log.Fatal(server.ListenAndServe())
 }

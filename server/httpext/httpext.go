@@ -2,13 +2,22 @@ package httpext
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 )
 
 // JSON encodes json and writes it to the writer
 func JSON(w http.ResponseWriter, body interface{}) {
-	w.Header().Add("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(body)
+	data, err := json.Marshal(body)
+	if err != nil {
+		log.Printf("Encoding API response: %v", err)
+		http.Error(w, "Encoding API response failed", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if _, err := w.Write(append(data, '\n')); err != nil {
+		log.Printf("Writing API response: %v", err)
+	}
 }
 
 // Response is a data type
@@ -46,5 +55,7 @@ func AbortAPI(w http.ResponseWriter, message string, status int) {
 	w.Header().Add("Content-Type", "application/json")
 	// need to set status after content type
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Printf("Writing API error response: %v", err)
+	}
 }

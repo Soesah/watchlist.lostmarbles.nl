@@ -1,13 +1,12 @@
 package storage
 
 import (
-	"bytes"
 	"errors"
+	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"os"
-	"strings"
+	"path/filepath"
 
 	"cloud.google.com/go/storage"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/config"
@@ -15,32 +14,36 @@ import (
 	"google.golang.org/api/option"
 )
 
-func fileToByteArray(file multipart.File) ([]byte, error) {
-	defer file.Close()
-
-	buf := bytes.NewBuffer(nil)
-	if _, err := io.Copy(buf, file); err != nil {
-		return nil, err
+func objectPath(file string) (string, error) {
+	switch file {
+	case "movies", "series", "documentaries", "games", "franchises":
+		return "data/" + file + ".json", nil
+	default:
+		return "", errors.New("invalid storage file")
 	}
-
-	return buf.Bytes(), nil
 }
 
 // PutFile uploads a new file to the bucket
 func PutFile(file string, data []byte, r *http.Request) error {
-
+	path, err := objectPath(file)
+	if err != nil {
+		return err
+	}
 	conf := config.Get()
 
 	if conf.IsDev() {
-		dir, _ := os.Getwd()
-		err := os.WriteFile(strings.Join([]string{dir, "/data/", file, ".json"}, ""), data, 0777)
-
+		// Rename only after a complete write so readers never see partial JSON.
+		tmp, err := os.CreateTemp("data", ".watchlist-*")
 		if err != nil {
 			return err
 		}
-
-		return nil
-
+		defer os.Remove(tmp.Name())
+		_, writeErr := tmp.Write(data)
+		closeErr := tmp.Close()
+		if err := errors.Join(writeErr, closeErr); err != nil {
+			return err
+		}
+		return os.Rename(tmp.Name(), filepath.FromSlash(path))
 	}
 
 	ctx := r.Context()
@@ -53,8 +56,7 @@ func PutFile(file string, data []byte, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-
-	path := strings.Join([]string{"data/", file, ".json"}, "")
+	defer client.Close()
 
 	// store the file
 	bkt := client.Bucket(conf.BucketName)
@@ -62,29 +64,22 @@ func PutFile(file string, data []byte, r *http.Request) error {
 
 	writer := obj.NewWriter(ctx)
 	_, err = writer.Write(data)
-	defer writer.Close()
-
 	if err != nil {
-		return err
+		return errors.Join(err, writer.CloseWithError(err))
 	}
-
-	return nil
+	return writer.Close()
 }
 
 // GetFile returns the bytes of the reference file.
 func GetFile(file string, r *http.Request) ([]byte, error) {
-
+	path, err := objectPath(file)
+	if err != nil {
+		return nil, err
+	}
 	conf := config.Get()
 
 	if conf.IsDev() {
-		dir, _ := os.Getwd()
-		bytes, err := os.ReadFile(strings.Join([]string{dir, "/data/", file, ".json"}, ""))
-
-		if err != nil {
-			return nil, err
-		}
-
-		return bytes, nil
+		return os.ReadFile(filepath.FromSlash(path))
 	}
 
 	ctx := r.Context()
@@ -99,20 +94,18 @@ func GetFile(file string, r *http.Request) ([]byte, error) {
 		return nil, err
 	}
 
-	path := strings.Join([]string{"data/", file, ".json"}, "")
+	defer client.Close()
 
 	bkt := client.Bucket(conf.BucketName)
 	reader, err := bkt.Object(path).NewReader(ctx)
 
 	if err != nil {
-		return nil, errors.New(err.Error() + " " + path)
+		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
 
 	bytes, err := io.ReadAll(reader)
 
-	defer reader.Close()
-
-	if err != nil {
+	if err := errors.Join(err, reader.Close()); err != nil {
 		return nil, err
 	}
 

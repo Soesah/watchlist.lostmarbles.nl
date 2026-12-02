@@ -12,6 +12,8 @@ type Config struct {
 	DistFolder  string `env:"DIST_FOLDER"`
 	OMDBApiKey  string `env:"OMDB_KEY"`
 	BucketName  string `env:"CLOUD_STORAGE_BUCKET"`
+	APIUser     string `env:"WATCHLIST_API_USER"`
+	APIPassword string `env:"WATCHLIST_API_PASSWORD"`
 }
 
 var conf = Config{}

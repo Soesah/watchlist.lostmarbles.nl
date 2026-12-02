@@ -65,7 +65,11 @@ func ToggleSeasonWatched(w http.ResponseWriter, r *http.Request) {
 	nr := chi.URLParam(r, "seasonNr")
 	set := chi.URLParam(r, "watched") == WATCHED
 
-	seasonNr, _ := strconv.Atoi(nr)
+	seasonNr, err := strconv.ParseInt(nr, 10, 64)
+	if err != nil || seasonNr < 0 {
+		httpext.AbortAPI(w, "Invalid season number", http.StatusBadRequest)
+		return
+	}
 
 	series, watched, err := watchlist.ToggleSeasonWatched(imdbID, int64(seasonNr), set, r)
 
@@ -84,8 +88,16 @@ func ToggleEpisodeWatched(w http.ResponseWriter, r *http.Request) {
 	sNr := chi.URLParam(r, "seasonNr")
 	eNr := chi.URLParam(r, "episodeNr")
 
-	seasonNr, _ := strconv.Atoi(sNr)
-	episodeNr, _ := strconv.Atoi(eNr)
+	seasonNr, err := strconv.ParseInt(sNr, 10, 64)
+	if err != nil || seasonNr < 0 {
+		httpext.AbortAPI(w, "Invalid season number", http.StatusBadRequest)
+		return
+	}
+	episodeNr, err := strconv.ParseInt(eNr, 10, 64)
+	if err != nil || episodeNr < 1 {
+		httpext.AbortAPI(w, "Invalid episode number", http.StatusBadRequest)
+		return
+	}
 
 	series, watched, err := watchlist.ToggleEpisodeWatched(imdbID, int64(seasonNr), int64(episodeNr), r)
 

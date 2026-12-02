@@ -32,7 +32,10 @@ func (res OMDBSearch) Results() Results {
 	count, _ := strconv.Atoi(res.TotalResults)
 	results := make([]Result, 0)
 	for _, item := range res.Search {
-		yearString := string(item.Year[:4])
+		yearString := item.Year
+		if len(yearString) > 4 {
+			yearString = yearString[:4]
+		}
 		year, _ := strconv.Atoi(yearString)
 		results = append(results, Result{
 			Title:  item.Title,
@@ -57,7 +60,7 @@ type OMDBResult struct {
 	Poster string `json:"Poster"`
 }
 
-//OMDBObject is the item result from OMDB
+// OMDBObject is the item result from OMDB
 type OMDBObject struct {
 	Title        string `json:"title"`
 	Year         string `json:"year"`
@@ -138,7 +141,12 @@ type OMDBEpisode struct {
 
 // GetSeason returns in internal Season for a OMDB Season
 func (se OMDBSeason) GetSeason(imdbID string) Season {
-	t, _ := time.Parse(util.DateFormat, se.Episodes[0].Released)
+	var year int64
+	if len(se.Episodes) > 0 {
+		if t, err := time.Parse(util.DateFormat, se.Episodes[0].Released); err == nil {
+			year = int64(t.Year())
+		}
+	}
 	nr, _ := strconv.Atoi(se.Season)
 
 	var episodes []Episode
@@ -157,7 +165,7 @@ func (se OMDBSeason) GetSeason(imdbID string) Season {
 	}
 
 	season := Season{
-		Year:         int64(t.Year()),
+		Year:         year,
 		Nr:           int64(nr),
 		SeriesImdbID: imdbID,
 		Episodes:     episodes,
