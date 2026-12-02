@@ -1,5 +1,79 @@
+<script setup lang="ts">
+import { onBeforeUnmount, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useStore } from 'vuex';
+import omdbService from '@/services/OMDBService';
+import { Season, type SeasonType } from '@/models/SeasonModel';
+import { Episode } from '@/models/EpisodeModel';
+import { Series, type SeriesType } from '@/models/SeriesModel';
+import { modalEvents } from '@/components/common/modal/modal';
+
+const store = useStore();
+const route = useRoute();
+const router = useRouter();
+const item = ref(new Series({} as SeriesType));
+const season = ref(new Season({} as SeasonType));
+const updating = ref(false);
+let navs: string[] = [];
+function clearNav() {
+  for (const nav of navs) {
+    if (store.state.navigation.some((entry: { to: string }) => entry.to === nav)) store.commit('removeNav', nav);
+  }
+  navs = [];
+}
+watch([() => store.state.item, () => route.params.nr], ([value, nr]) => {
+  if (value?.title && value.path === route.params.path && value instanceof Series) {
+    item.value = value.clone();
+    season.value = item.value.getSeason(Number(nr)) || new Season({} as SeasonType);
+  }
+}, { immediate: true });
+watch([() => route.params.path, () => route.params.nr], ([path, nr], _, onCleanup) => {
+  let active = true;
+  onCleanup(() => { active = false; clearNav(); });
+  store.dispatch('getItemByPath', path).then((value: Series) => {
+    if (!active || !value) return;
+    navs = ['/view/' + value.path, '/edit/' + value.path + '/season/' + nr];
+    store.commit('addNav', { name: value.title, to: navs[0] });
+    store.commit('addNav', { name: 'Edit ' + value.title + ' Season ' + nr, to: navs[1] });
+  });
+}, { immediate: true });
+onBeforeUnmount(clearNav);
+async function edit() {
+  item.value.updateSeason(season.value);
+  await store.dispatch('editItem', item.value);
+  router.go(-1);
+}
+function remove() {
+  modalEvents.emit('openModal', {
+    modal: 'confirm-delete-modal', name: item.value.title + ' Season ' + route.params.nr,
+    confirm: onConfirmDelete,
+  });
+}
+async function onConfirmDelete() {
+  const current = store.state.item as Series;
+  await store.dispatch('removeSeason', { item: current, season: current.getSeason(Number(route.params.nr)) });
+  router.go(-1);
+}
+function isInSequence(episode: Episode) { return !season.value.getEpisodeByNr(episode.nr + 1); }
+function addEpisode(episode: Episode | null) {
+  const nr = episode ? episode.nr + 1 : 1;
+  const newEpisode = season.value.createEpisode('NON-IMDB-EPISODE-ID-' + item.value.imdbID + '-' + season.value.nr + '-' + nr, nr, '');
+  season.value.insertEpisode(nr - 1, newEpisode);
+}
+function removeEpisode(episode: Episode) { season.value.removeEpisode(episode); }
+async function updateSeasons(series: Series) {
+  updating.value = true;
+  store.dispatch('info', `Updating seasons from OMDB '${item.value.title}'`);
+  try {
+    await omdbService.updateSeasons(series);
+    season.value = item.value.getSeason(Number(route.params.nr)) || season.value;
+  } finally { updating.value = false; }
+}
+function back() { router.go(-1); }
+</script>
+
 <template>
-  <form name="itemForm" class="form" @submit="edit" :state-item="stateItem">
+  <form name="itemForm" class="form" @submit.prevent="edit">
     <h2>
       Edit
       <i class="spaced" v-text="item.title"></i>
@@ -14,7 +88,7 @@
       class="update-season-button option"
       type="button"
       tooltip="'Update season episodes'|top"
-      @click="updateSeasons(item, season.nr)"
+      @click="updateSeasons(item)"
     >
       <i class="icon icon-series" v-show="!updating"></i>
       <i class="icon icon-spinner" v-show="updating"></i>
@@ -84,138 +158,3 @@
     </div>
   </form>
 </template>
-<script lang="ts">
-import Vue from 'vue';
-import omdbService from '@/services/OMDBService';
-import { WatchItemFactory, WatchlistItems } from '@/services/WatchItemFactory';
-import { Season, SeasonType } from '@/models/SeasonModel';
-import { Episode } from '@/models/EpisodeModel';
-import { Series, SeriesType } from '@/models/SeriesModel';
-
-interface WatchEditSeasonViewData {
-  item: Series;
-  season: Season;
-  updating: boolean;
-}
-
-export default Vue.extend({
-  name: 'WatchEditSeasonView',
-  data(): WatchEditSeasonViewData {
-    return {
-      item: new Series(<SeriesType>{}),
-      season: new Season(<SeasonType>{}),
-      updating: false,
-    };
-  },
-  computed: {
-    // needed to listen to state's item
-    stateItem(): any {
-      let item = <any>WatchItemFactory.new();
-      if (this.$store.state.item.title) {
-        item = this.$store.state.item.clone();
-        let season = item.getSeason(parseInt(this.$route.params.nr, 10));
-        // set this item as the data item, to allow mutation
-        // todo causes compile issues "side-effects"
-        this.item = item;
-        this.season = season ? season : {};
-      }
-      return item;
-    },
-  },
-  created() {
-    this.$store
-      .dispatch('getItemByPath', this.$route.params.path)
-      .then((item) => {
-        this.$store.commit('addNav', {
-          name: item.title,
-          to: '/view/' + item.path,
-        });
-        this.item = item;
-        this.$store.commit('addNav', {
-          name: 'Edit ' + item.title + ' Season ' + this.$route.params.nr,
-          to: '/edit/' + item.path + '/season/' + this.$route.params.nr,
-        });
-      });
-  },
-  destroyed() {
-    this.$store.commit('removeNav', '/view/' + this.item.path);
-    this.$store.commit(
-      'removeNav',
-      '/edit/' + this.item.path + '/season/' + this.$route.params.nr,
-    );
-  },
-  methods: {
-    edit(evt: Event) {
-      this.item.updateSeason(this.season);
-      this.$store
-        .dispatch('editItem', this.item)
-        .then((items) => this.$router.go(-1));
-      evt.preventDefault();
-    },
-    remove(evt: Event) {
-      this.$store.state.event.$emit('openModal', {
-        modal: 'confirm-delete-modal',
-        name: this.item.title + ' Season ' + this.$route.params.nr,
-        confirm: this.onConfirmDelete,
-      });
-
-      evt.preventDefault();
-    },
-    onConfirmDelete(evt: Event) {
-      this.$store
-        .dispatch('removeSeason', {
-          item: this.$store.state.item,
-          season: this.$store.state.item.getSeason(this.$route.params.nr),
-        })
-        .then((items) => {
-          this.$destroy();
-          this.$router.go(-1);
-        });
-      evt.preventDefault();
-    },
-    isInSequence(episode: Episode) {
-      let nr = episode.nr,
-        next = this.season.getEpisodeByNr(nr + 1);
-
-      return !next;
-    },
-    addEpisode(episode: Episode) {
-      let nr = episode ? episode.nr + 1 : 1,
-        newEpisode = this.season.createEpisode(
-          'NON-IMDB-EPISODE-ID-' +
-            this.item.imdbID +
-            '-' +
-            this.season.nr +
-            '-' +
-            nr,
-          nr,
-          '',
-        );
-
-      this.season.insertEpisode(nr - 1, newEpisode);
-    },
-    removeEpisode(episode: Episode) {
-      this.season.removeEpisode(episode);
-    },
-    updateSeasons(series: Series) {
-      this.updating = true;
-      this.$store.dispatch(
-        'info',
-        `Updating seasons from OMDB '${this.item.title}'`,
-      );
-      omdbService.updateSeasons(series).then((response) => {
-        this.updating = false;
-        let nr = parseInt(this.$route.params.nr);
-        this.season = <Season>this.item.getSeason(nr);
-      });
-    },
-    back(evt: Event) {
-      this.$router.go(-1);
-      evt.preventDefault();
-    },
-    getTypeName(item: WatchlistItems): string {
-      return WatchItemFactory.getTypeName(item).toLowerCase();
-    },
-  },
-});
-</script>
