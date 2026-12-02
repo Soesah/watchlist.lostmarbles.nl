@@ -1,3 +1,29 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useStore } from 'vuex';
+import type { WatchlistItems } from '@/services/WatchItemFactory';
+import { WatchlistType } from '@/core/models/BaseModel';
+import PieChart from '@/components/common/charts/PieChart.vue';
+import BarChart from '@/components/common/charts/BarChart.vue';
+import type { ChartInfo, ChartData } from '@/components/common/charts/ChartsUtil';
+
+const store = useStore();
+const items = computed<WatchlistItems[]>(() => store.state.items);
+const types = [WatchlistType.Movie, WatchlistType.Series, WatchlistType.Documentary, WatchlistType.Game];
+const itemsInfo = computed<ChartInfo>(() => ({
+  title: 'Watchlist Items',
+  data: types.map((type) => ({ name: WatchlistType[type], value: items.value.filter((item) => item.type === type).length })),
+}));
+const watchedItemsInfo = computed<ChartInfo>(() => ({
+  title: 'Watchlist Items',
+  data: types.reduce((acc: ChartData[], type) => [...acc,
+    { name: WatchlistType[type], value: items.value.filter((item) => item.type === type).length },
+    { name: `${WatchlistType[type]} watched`, value: items.value.filter((item) => item.type === type && item.watched).length },
+  ], []),
+}));
+store.dispatch('getWatchList');
+</script>
+
 <template>
   <section class="settings">
     <h2>Settings & Statistics</h2>
@@ -10,97 +36,3 @@
     <bar-chart :chartInfo="watchedItemsInfo"></bar-chart>
   </section>
 </template>
-<script lang="ts">
-import Vue from 'vue';
-import { WatchlistItems } from '@/services/WatchItemFactory';
-import { WatchlistType } from '@/core/models/BaseModel';
-import PieChart from '@/components/common/charts/PieChart.vue';
-import BarChart from '@/components/common/charts/BarChart.vue';
-import { ChartInfo, ChartData } from '@/components/common/charts/ChartsUtil';
-
-interface WatchlistStatistics {
-  movies: number;
-  series: number;
-  documentaries: number;
-  games: number;
-  franchises: number;
-}
-
-const l: string[] = [
-  'movies',
-  'series',
-  'documentaries',
-  'games',
-  'franchises',
-];
-
-export default Vue.extend({
-  name: 'SettingsView',
-  computed: {
-    items(): WatchlistItems[] {
-      return this.$store.state.items;
-    },
-    itemsInfo(): ChartInfo {
-      const totalItems = this.items.length;
-
-      return {
-        title: 'Watchlist Items',
-        data: [
-          WatchlistType.Movie,
-          WatchlistType.Series,
-          WatchlistType.Documentary,
-          WatchlistType.Game,
-        ].reduce(
-          (acc: ChartData[], type: WatchlistType) => [
-            ...acc,
-            {
-              name: WatchlistType[type],
-              value: this.items.filter(
-                (item: WatchlistItems) => item.type === type,
-              ).length,
-            },
-          ],
-          [],
-        ),
-      };
-    },
-    watchedItemsInfo(): ChartInfo {
-      const totalItems = this.items.length;
-
-      return {
-        title: 'Watchlist Items',
-        data: [
-          WatchlistType.Movie,
-          WatchlistType.Series,
-          WatchlistType.Documentary,
-          WatchlistType.Game,
-        ].reduce(
-          (acc: ChartData[], type: WatchlistType) => [
-            ...acc,
-            {
-              name: WatchlistType[type],
-              value: this.items.filter(
-                (item: WatchlistItems) => item.type === type,
-              ).length,
-            },
-            {
-              name: `${WatchlistType[type]} watched`,
-              value: this.items.filter(
-                (item: WatchlistItems) => item.type === type && item.watched,
-              ).length,
-            },
-          ],
-          [],
-        ),
-      };
-    },
-  },
-  created() {
-    this.$store.dispatch('getWatchList');
-  },
-  components: {
-    BarChart,
-    PieChart,
-  },
-});
-</script>
