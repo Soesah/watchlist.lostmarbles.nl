@@ -1,5 +1,4 @@
-import Vue from 'vue';
-import Vuex from 'vuex';
+import { createStore } from 'vuex';
 import watchlistService from '@/services/WatchlistService';
 import messageService, {
   MessageType,
@@ -16,8 +15,6 @@ import {
   sortByDateAdded,
 } from './sorting/watchlist.sorting';
 
-Vue.use(Vuex);
-
 export interface Filter {
   search: string;
   itemStates: boolean[];
@@ -31,7 +28,6 @@ interface WatchlistState {
   filter: Filter;
   sortOptions: string[];
   navigation: any[];
-  event: Vue;
 }
 
 const getFranchiseWithYear = (getters: any) => (item: Franchise): Franchise => {
@@ -52,7 +48,7 @@ const getFranchiseWithYear = (getters: any) => (item: Franchise): Franchise => {
   };
 };
 
-export default new Vuex.Store<WatchlistState>({
+export default createStore<WatchlistState>({
   state: {
     item: {},
     items: [],
@@ -64,8 +60,6 @@ export default new Vuex.Store<WatchlistState>({
     },
     sortOptions: ['Name'],
     navigation: [],
-    // set up a Vue instance as an eventing proxy
-    event: new Vue(),
   },
   mutations: {
     setItems(state, items) {

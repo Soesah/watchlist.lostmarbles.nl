@@ -1,5 +1,5 @@
 export default {
-  inserted: function(el: HTMLInputElement) {
+  mounted: function(el: HTMLInputElement) {
     el.select();
   }
 };

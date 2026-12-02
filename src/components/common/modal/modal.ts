@@ -1,8 +1,13 @@
-import { VNode } from 'vue';
+import mitt from 'mitt';
 
 export interface ModalData {
   modal: string;
-  data: any;
-  confirm: Function;
-  cancel?: Function;
+  name: string;
+  confirm: () => void;
+  cancel?: () => void;
 }
+
+export const modalEvents = mitt<{
+  openModal: ModalData;
+  closeModal: undefined;
+}>();
