@@ -1,3 +1,15 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useStore } from 'vuex';
+import type { WatchlistItems } from '@/services/WatchItemFactory';
+import WatchListItem from '@/components/list/WatchListItem.vue';
+
+const props = defineProps<{ item: WatchlistItems }>();
+const store = useStore();
+const franchise = computed(() => store.getters.getItemFranchise(props.item));
+const items = computed(() => franchise.value ? store.getters.franchiseItems(franchise.value.items) : []);
+</script>
+
 <template>
   <section class="item-franchise-view" v-if="franchise">
     <h3>Franchise</h3>
@@ -8,29 +20,3 @@
     </ul>
   </section>
 </template>
-<script lang="ts">
-import Vue from "vue";
-import WatchListItem from "@/components/list/WatchListItem.vue";
-export default Vue.extend({
-  name: `ItemFranchiseView`,
-  props: {
-    item: {
-      type: Object,
-      default: () => ({})
-    }
-  },
-  computed: {
-    franchise() {
-      return this.$store.getters.getItemFranchise(this.item);
-    },
-    items: function() {
-      return (this as any).franchise
-        ? this.$store.getters.franchiseItems((this as any).franchise.items)
-        : [];
-    }
-  },
-  components: {
-    WatchListItem
-  }
-});
-</script>
