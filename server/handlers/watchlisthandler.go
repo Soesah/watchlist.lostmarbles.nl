@@ -14,9 +14,17 @@ import (
 // WATCHED is a keyword
 const WATCHED = "watched"
 
+type WatchlistHandler struct {
+	service *watchlist.Service
+}
+
+func NewWatchlistHandler(service *watchlist.Service) *WatchlistHandler {
+	return &WatchlistHandler{service: service}
+}
+
 // GetList gets the whole watchlist
-func GetList(w http.ResponseWriter, r *http.Request) {
-	list, err := watchlist.GetWatchList(r)
+func (h *WatchlistHandler) GetList(w http.ResponseWriter, r *http.Request) {
+	list, err := h.service.GetWatchList(r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusInternalServerError)
@@ -27,11 +35,11 @@ func GetList(w http.ResponseWriter, r *http.Request) {
 }
 
 // ToggleItemWatched toggles an item's watched property
-func ToggleItemWatched(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) ToggleItemWatched(w http.ResponseWriter, r *http.Request) {
 	itemType := chi.URLParam(r, "type")
 	imdbID := chi.URLParam(r, "imdbID")
 
-	item, watched, err := watchlist.ToggleItemWatched(itemType, imdbID, r)
+	item, watched, err := h.service.ToggleItemWatched(itemType, imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusInternalServerError)
@@ -43,11 +51,11 @@ func ToggleItemWatched(w http.ResponseWriter, r *http.Request) {
 }
 
 // ToggleSeriesWatched toggles an entire series to watched
-func ToggleSeriesWatched(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) ToggleSeriesWatched(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
 	set := chi.URLParam(r, "watched") == WATCHED
 
-	series, watched, err := watchlist.ToggleSeriesWatched(imdbID, set, r)
+	series, watched, err := h.service.ToggleSeriesWatched(imdbID, set, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusInternalServerError)
@@ -60,7 +68,7 @@ func ToggleSeriesWatched(w http.ResponseWriter, r *http.Request) {
 }
 
 // ToggleSeasonWatched toggles an entire season to watched
-func ToggleSeasonWatched(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) ToggleSeasonWatched(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
 	nr := chi.URLParam(r, "seasonNr")
 	set := chi.URLParam(r, "watched") == WATCHED
@@ -71,7 +79,7 @@ func ToggleSeasonWatched(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	series, watched, err := watchlist.ToggleSeasonWatched(imdbID, int64(seasonNr), set, r)
+	series, watched, err := h.service.ToggleSeasonWatched(imdbID, int64(seasonNr), set, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusInternalServerError)
@@ -83,7 +91,7 @@ func ToggleSeasonWatched(w http.ResponseWriter, r *http.Request) {
 }
 
 // ToggleEpisodeWatched toggles an episode to watched
-func ToggleEpisodeWatched(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) ToggleEpisodeWatched(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
 	sNr := chi.URLParam(r, "seasonNr")
 	eNr := chi.URLParam(r, "episodeNr")
@@ -99,7 +107,7 @@ func ToggleEpisodeWatched(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	series, watched, err := watchlist.ToggleEpisodeWatched(imdbID, int64(seasonNr), int64(episodeNr), r)
+	series, watched, err := h.service.ToggleEpisodeWatched(imdbID, int64(seasonNr), int64(episodeNr), r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusInternalServerError)
@@ -112,7 +120,7 @@ func ToggleEpisodeWatched(w http.ResponseWriter, r *http.Request) {
 }
 
 // AddMovie is used to add a movie
-func AddMovie(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) AddMovie(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Movie
 	err := decoder.Decode(&data)
@@ -122,7 +130,7 @@ func AddMovie(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	movie, err := watchlist.AddMovie(data, r)
+	movie, err := h.service.AddMovie(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusBadRequest)
@@ -133,7 +141,7 @@ func AddMovie(w http.ResponseWriter, r *http.Request) {
 }
 
 // AddSeries is used to add a series
-func AddSeries(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) AddSeries(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Series
 	err := decoder.Decode(&data)
@@ -143,7 +151,7 @@ func AddSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	series, err := watchlist.AddSeries(data, r)
+	series, err := h.service.AddSeries(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusBadRequest)
@@ -154,7 +162,7 @@ func AddSeries(w http.ResponseWriter, r *http.Request) {
 }
 
 // AddDocumentary is used to add a documentary
-func AddDocumentary(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) AddDocumentary(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Documentary
 	err := decoder.Decode(&data)
@@ -164,7 +172,7 @@ func AddDocumentary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	documentary, err := watchlist.AddDocumentary(data, r)
+	documentary, err := h.service.AddDocumentary(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusBadRequest)
@@ -175,7 +183,7 @@ func AddDocumentary(w http.ResponseWriter, r *http.Request) {
 }
 
 // AddGame is used to add a game
-func AddGame(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) AddGame(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Game
 	err := decoder.Decode(&data)
@@ -185,7 +193,7 @@ func AddGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	game, err := watchlist.AddGame(data, r)
+	game, err := h.service.AddGame(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusBadRequest)
@@ -196,7 +204,7 @@ func AddGame(w http.ResponseWriter, r *http.Request) {
 }
 
 // AddFranchise is used to add a franchise
-func AddFranchise(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) AddFranchise(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Franchise
 	err := decoder.Decode(&data)
@@ -206,7 +214,7 @@ func AddFranchise(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	franchise, err := watchlist.AddFranchise(data, r)
+	franchise, err := h.service.AddFranchise(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusBadRequest)
@@ -217,9 +225,9 @@ func AddFranchise(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetMovie returns the Movie
-func GetMovie(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) GetMovie(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
-	movie, err := watchlist.GetMovie(imdbID, r)
+	movie, err := h.service.GetMovie(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusNotFound)
@@ -230,9 +238,9 @@ func GetMovie(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetSeries returns the Series
-func GetSeries(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) GetSeries(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
-	series, err := watchlist.GetSeries(imdbID, r)
+	series, err := h.service.GetSeries(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusNotFound)
@@ -243,9 +251,9 @@ func GetSeries(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetDocumentary returns the Documentary
-func GetDocumentary(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) GetDocumentary(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
-	documentary, err := watchlist.GetDocumentary(imdbID, r)
+	documentary, err := h.service.GetDocumentary(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusNotFound)
@@ -256,9 +264,9 @@ func GetDocumentary(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetGame returns the Game
-func GetGame(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) GetGame(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
-	game, err := watchlist.GetGame(imdbID, r)
+	game, err := h.service.GetGame(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusNotFound)
@@ -269,9 +277,9 @@ func GetGame(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetFranchise returns the Franchise
-func GetFranchise(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) GetFranchise(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
-	franchise, err := watchlist.GetFranchise(imdbID, r)
+	franchise, err := h.service.GetFranchise(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), http.StatusNotFound)
@@ -282,7 +290,7 @@ func GetFranchise(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateMovie is used to updated a movie
-func UpdateMovie(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) UpdateMovie(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Movie
 	err := decoder.Decode(&data)
@@ -292,7 +300,7 @@ func UpdateMovie(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	movie, err := watchlist.UpdateMovie(data, r)
+	movie, err := h.service.UpdateMovie(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), 500)
@@ -303,7 +311,7 @@ func UpdateMovie(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateSeries is used to updated a series
-func UpdateSeries(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) UpdateSeries(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Series
 	err := decoder.Decode(&data)
@@ -313,7 +321,7 @@ func UpdateSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	series, err := watchlist.UpdateSeries(data, r)
+	series, err := h.service.UpdateSeries(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), 500)
@@ -324,7 +332,7 @@ func UpdateSeries(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateDocumentary is used to updated a documentary
-func UpdateDocumentary(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) UpdateDocumentary(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Documentary
 	err := decoder.Decode(&data)
@@ -334,7 +342,7 @@ func UpdateDocumentary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	documentary, err := watchlist.UpdateDocumentary(data, r)
+	documentary, err := h.service.UpdateDocumentary(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), 500)
@@ -345,7 +353,7 @@ func UpdateDocumentary(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateGame is used to updated a game
-func UpdateGame(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) UpdateGame(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Game
 	err := decoder.Decode(&data)
@@ -355,7 +363,7 @@ func UpdateGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	game, err := watchlist.UpdateGame(data, r)
+	game, err := h.service.UpdateGame(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), 500)
@@ -366,7 +374,7 @@ func UpdateGame(w http.ResponseWriter, r *http.Request) {
 }
 
 // UpdateFranchise is used to updated a franchise
-func UpdateFranchise(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) UpdateFranchise(w http.ResponseWriter, r *http.Request) {
 	decoder := json.NewDecoder(r.Body)
 	var data models.Franchise
 	err := decoder.Decode(&data)
@@ -376,7 +384,7 @@ func UpdateFranchise(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	franchise, err := watchlist.UpdateFranchise(data, r)
+	franchise, err := h.service.UpdateFranchise(data, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, err.Error(), 500)
@@ -387,10 +395,10 @@ func UpdateFranchise(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteMovie is used to delete a movie
-func DeleteMovie(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) DeleteMovie(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
 
-	err := watchlist.DeleteMovie(imdbID, r)
+	err := h.service.DeleteMovie(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, "Deleting Movie failed", 500)
@@ -401,10 +409,10 @@ func DeleteMovie(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteSeries is used to delete a series
-func DeleteSeries(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) DeleteSeries(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
 
-	err := watchlist.DeleteSeries(imdbID, r)
+	err := h.service.DeleteSeries(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, "Deleting Series failed", 500)
@@ -415,10 +423,10 @@ func DeleteSeries(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteDocumentary is used to delete a documentary
-func DeleteDocumentary(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) DeleteDocumentary(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
 
-	err := watchlist.DeleteDocumentary(imdbID, r)
+	err := h.service.DeleteDocumentary(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, "Deleting Documentary failed", 500)
@@ -429,10 +437,10 @@ func DeleteDocumentary(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteGame is used to delete a game
-func DeleteGame(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) DeleteGame(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
 
-	err := watchlist.DeleteGame(imdbID, r)
+	err := h.service.DeleteGame(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, "Deleting Game failed", 500)
@@ -443,10 +451,10 @@ func DeleteGame(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteFranchise is used to delete a franchise
-func DeleteFranchise(w http.ResponseWriter, r *http.Request) {
+func (h *WatchlistHandler) DeleteFranchise(w http.ResponseWriter, r *http.Request) {
 	imdbID := chi.URLParam(r, "imdbID")
 
-	err := watchlist.DeleteFranchise(imdbID, r)
+	err := h.service.DeleteFranchise(imdbID, r.Context())
 
 	if err != nil {
 		httpext.AbortAPI(w, "Deleting Franchise failed", 500)

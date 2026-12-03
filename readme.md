@@ -29,7 +29,23 @@ write, and upload commit errors are reported.
 
 Writes are serialized within each server instance only. Multiple instances can
 still overwrite each other's updates; use a single instance until storage has
-generation-match retries or transactional persistence.
+transactional persistence. No generation preconditions or optimistic concurrency
+are used.
+
+## Go storage configuration
+
+Storage is injected through a `Store` interface with `Get` and `Put` operations;
+deleting an item still rewrites its collection. Set `WATCHLIST_STORAGE` to `file`
+or `gcs` to select a backend explicitly. When unset, the existing default remains:
+an empty `ENVIRONMENT` uses local files in `data`, and any nonempty value uses GCS.
+File storage still requires the directory and the five initialized JSON files
+described above. GCS still uses `CLOUD_STORAGE_BUCKET` and Application Default
+Credentials, with unchanged `data/<collection>.json` object names.
+
+The GCS client is created once at startup and shared across requests. Invalid
+backend values, an empty GCS bucket, or client initialization errors now prevent
+startup rather than failing on the first storage request. Storage operations
+receive the request context, including cancellation.
 
 ## Project setup
 

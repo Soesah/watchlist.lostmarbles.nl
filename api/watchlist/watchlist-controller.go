@@ -1,18 +1,27 @@
 package watchlist
 
 import (
+	"context"
 	"encoding/json"
-	"net/http"
 
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/models"
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/storage"
 )
 
+// Service manages watchlist collections through an injected store.
+type Service struct {
+	store storage.Store
+}
+
+func NewService(store storage.Store) *Service {
+	return &Service{store: store}
+}
+
 // LoadMovies loads the movies
-func LoadMovies(r *http.Request) ([]models.Movie, error) {
+func (s *Service) LoadMovies(ctx context.Context) ([]models.Movie, error) {
 	var movies []models.Movie
 
-	data, err := storage.GetFile("movies", r)
+	data, err := s.store.Get(ctx, "movies")
 
 	if err != nil {
 		return movies, err
@@ -28,7 +37,7 @@ func LoadMovies(r *http.Request) ([]models.Movie, error) {
 }
 
 // StoreMovies stores the movies
-func StoreMovies(movies []models.Movie, r *http.Request) error {
+func (s *Service) StoreMovies(movies []models.Movie, ctx context.Context) error {
 
 	if movies == nil {
 		movies = []models.Movie{}
@@ -40,7 +49,7 @@ func StoreMovies(movies []models.Movie, r *http.Request) error {
 		return err
 	}
 
-	err = storage.PutFile("movies", data, r)
+	err = s.store.Put(ctx, "movies", data)
 
 	if err != nil {
 		return err
@@ -50,10 +59,10 @@ func StoreMovies(movies []models.Movie, r *http.Request) error {
 }
 
 // LoadSeries loads the series
-func LoadSeries(r *http.Request) ([]models.Series, error) {
+func (s *Service) LoadSeries(ctx context.Context) ([]models.Series, error) {
 	var series []models.Series
 
-	data, err := storage.GetFile("series", r)
+	data, err := s.store.Get(ctx, "series")
 
 	if err != nil {
 		return series, err
@@ -69,7 +78,7 @@ func LoadSeries(r *http.Request) ([]models.Series, error) {
 }
 
 // StoreSeries stores the series
-func StoreSeries(series []models.Series, r *http.Request) error {
+func (s *Service) StoreSeries(series []models.Series, ctx context.Context) error {
 
 	if series == nil {
 		series = []models.Series{}
@@ -81,7 +90,7 @@ func StoreSeries(series []models.Series, r *http.Request) error {
 		return err
 	}
 
-	err = storage.PutFile("series", data, r)
+	err = s.store.Put(ctx, "series", data)
 
 	if err != nil {
 		return err
@@ -91,10 +100,10 @@ func StoreSeries(series []models.Series, r *http.Request) error {
 }
 
 // LoadDocumentaries loads the documentaries
-func LoadDocumentaries(r *http.Request) ([]models.Documentary, error) {
+func (s *Service) LoadDocumentaries(ctx context.Context) ([]models.Documentary, error) {
 	var documentaries []models.Documentary
 
-	data, err := storage.GetFile("documentaries", r)
+	data, err := s.store.Get(ctx, "documentaries")
 
 	if err != nil {
 		return documentaries, err
@@ -110,7 +119,7 @@ func LoadDocumentaries(r *http.Request) ([]models.Documentary, error) {
 }
 
 // StoreDocumentaries stores the documentaries
-func StoreDocumentaries(documentaries []models.Documentary, r *http.Request) error {
+func (s *Service) StoreDocumentaries(documentaries []models.Documentary, ctx context.Context) error {
 
 	if documentaries == nil {
 		documentaries = []models.Documentary{}
@@ -122,7 +131,7 @@ func StoreDocumentaries(documentaries []models.Documentary, r *http.Request) err
 		return err
 	}
 
-	err = storage.PutFile("documentaries", data, r)
+	err = s.store.Put(ctx, "documentaries", data)
 
 	if err != nil {
 		return err
@@ -132,10 +141,10 @@ func StoreDocumentaries(documentaries []models.Documentary, r *http.Request) err
 }
 
 // LoadGames loads the movies
-func LoadGames(r *http.Request) ([]models.Game, error) {
+func (s *Service) LoadGames(ctx context.Context) ([]models.Game, error) {
 	var games []models.Game
 
-	data, err := storage.GetFile("games", r)
+	data, err := s.store.Get(ctx, "games")
 
 	if err != nil {
 		return games, err
@@ -151,7 +160,7 @@ func LoadGames(r *http.Request) ([]models.Game, error) {
 }
 
 // StoreGames stores the games
-func StoreGames(games []models.Game, r *http.Request) error {
+func (s *Service) StoreGames(games []models.Game, ctx context.Context) error {
 
 	if games == nil {
 		games = []models.Game{}
@@ -163,7 +172,7 @@ func StoreGames(games []models.Game, r *http.Request) error {
 		return err
 	}
 
-	err = storage.PutFile("games", data, r)
+	err = s.store.Put(ctx, "games", data)
 
 	if err != nil {
 		return err
@@ -173,10 +182,10 @@ func StoreGames(games []models.Game, r *http.Request) error {
 }
 
 // LoadFranchises loads the movies
-func LoadFranchises(r *http.Request) ([]models.Franchise, error) {
+func (s *Service) LoadFranchises(ctx context.Context) ([]models.Franchise, error) {
 	var franchises []models.Franchise
 
-	data, err := storage.GetFile("franchises", r)
+	data, err := s.store.Get(ctx, "franchises")
 
 	if err != nil {
 		return franchises, err
@@ -192,7 +201,7 @@ func LoadFranchises(r *http.Request) ([]models.Franchise, error) {
 }
 
 // StoreFranchises stores the franchises
-func StoreFranchises(franchises []models.Franchise, r *http.Request) error {
+func (s *Service) StoreFranchises(franchises []models.Franchise, ctx context.Context) error {
 
 	if franchises == nil {
 		franchises = []models.Franchise{}
@@ -204,7 +213,7 @@ func StoreFranchises(franchises []models.Franchise, r *http.Request) error {
 		return err
 	}
 
-	err = storage.PutFile("franchises", data, r)
+	err = s.store.Put(ctx, "franchises", data)
 
 	if err != nil {
 		return err

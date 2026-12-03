@@ -1,20 +1,31 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
 
+	gcs "cloud.google.com/go/storage"
+	"github.com/Soesah/watchlist.lostmarbles.nl/api/storage"
+	"github.com/Soesah/watchlist.lostmarbles.nl/api/watchlist"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/config"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/handlers"
 	"github.com/Soesah/watchlist.lostmarbles.nl/server/middlewares"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/joho/godotenv"
+	"google.golang.org/api/option"
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
 
+func run() error {
 	config.Init()
 	conf := config.Get()
 
@@ -23,6 +34,17 @@ func main() {
 		config.Init()
 		conf = config.Get()
 	}
+
+	store, closeStore, err := newStore(context.Background(), conf)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := closeStore(); err != nil {
+			log.Printf("Closing storage client: %v", err)
+		}
+	}()
+	watchlistHandler := handlers.NewWatchlistHandler(watchlist.NewService(store))
 
 	r := chi.NewRouter()
 
@@ -42,35 +64,35 @@ func main() {
 		r.Use(middlewares.SerializeWrites)
 		r.Use(middleware.RequestSize(1 << 20))
 
-		r.Get("/list", handlers.GetList)
-		r.Put("/series/{watched}/{imdbID}", handlers.ToggleSeriesWatched)
-		r.Put("/series/{watched}/{imdbID}/season/{seasonNr}", handlers.ToggleSeasonWatched)
-		r.Put("/series/{watched}/{imdbID}/season/{seasonNr}/episode/{episodeNr}", handlers.ToggleEpisodeWatched)
-		r.Put("/{type}/watched/{imdbID}", handlers.ToggleItemWatched)
+		r.Get("/list", watchlistHandler.GetList)
+		r.Put("/series/{watched}/{imdbID}", watchlistHandler.ToggleSeriesWatched)
+		r.Put("/series/{watched}/{imdbID}/season/{seasonNr}", watchlistHandler.ToggleSeasonWatched)
+		r.Put("/series/{watched}/{imdbID}/season/{seasonNr}/episode/{episodeNr}", watchlistHandler.ToggleEpisodeWatched)
+		r.Put("/{type}/watched/{imdbID}", watchlistHandler.ToggleItemWatched)
 
-		r.Post("/movie", handlers.AddMovie)
-		r.Post("/series", handlers.AddSeries)
-		r.Post("/documentary", handlers.AddDocumentary)
-		r.Post("/game", handlers.AddGame)
-		r.Post("/franchise", handlers.AddFranchise)
+		r.Post("/movie", watchlistHandler.AddMovie)
+		r.Post("/series", watchlistHandler.AddSeries)
+		r.Post("/documentary", watchlistHandler.AddDocumentary)
+		r.Post("/game", watchlistHandler.AddGame)
+		r.Post("/franchise", watchlistHandler.AddFranchise)
 
-		r.Get("/movie/{imdbID}", handlers.GetMovie)
-		r.Get("/series/{imdbID}", handlers.GetSeries)
-		r.Get("/documentary/{imdbID}", handlers.GetDocumentary)
-		r.Get("/game/{imdbID}", handlers.GetGame)
-		r.Get("/franchise/{imdbID}", handlers.GetFranchise)
+		r.Get("/movie/{imdbID}", watchlistHandler.GetMovie)
+		r.Get("/series/{imdbID}", watchlistHandler.GetSeries)
+		r.Get("/documentary/{imdbID}", watchlistHandler.GetDocumentary)
+		r.Get("/game/{imdbID}", watchlistHandler.GetGame)
+		r.Get("/franchise/{imdbID}", watchlistHandler.GetFranchise)
 
-		r.Put("/movie/{imdbID}", handlers.UpdateMovie)
-		r.Put("/series/{imdbID}", handlers.UpdateSeries)
-		r.Put("/documentary/{imdbID}", handlers.UpdateDocumentary)
-		r.Put("/game/{imdbID}", handlers.UpdateGame)
-		r.Put("/franchise/{imdbID}", handlers.UpdateFranchise)
+		r.Put("/movie/{imdbID}", watchlistHandler.UpdateMovie)
+		r.Put("/series/{imdbID}", watchlistHandler.UpdateSeries)
+		r.Put("/documentary/{imdbID}", watchlistHandler.UpdateDocumentary)
+		r.Put("/game/{imdbID}", watchlistHandler.UpdateGame)
+		r.Put("/franchise/{imdbID}", watchlistHandler.UpdateFranchise)
 
-		r.Delete("/movie/{imdbID}", handlers.DeleteMovie)
-		r.Delete("/series/{imdbID}", handlers.DeleteSeries)
-		r.Delete("/documentary/{imdbID}", handlers.DeleteDocumentary)
-		r.Delete("/game/{imdbID}", handlers.DeleteGame)
-		r.Delete("/franchise/{imdbID}", handlers.DeleteFranchise)
+		r.Delete("/movie/{imdbID}", watchlistHandler.DeleteMovie)
+		r.Delete("/series/{imdbID}", watchlistHandler.DeleteSeries)
+		r.Delete("/documentary/{imdbID}", watchlistHandler.DeleteDocumentary)
+		r.Delete("/game/{imdbID}", watchlistHandler.DeleteGame)
+		r.Delete("/franchise/{imdbID}", watchlistHandler.DeleteFranchise)
 
 		r.Route("/omdb", func(r chi.Router) {
 			r.Get("/get/{imdbID}", handlers.OMDBGet)
@@ -108,5 +130,30 @@ func main() {
 		WriteTimeout:      65 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
-	log.Fatal(server.ListenAndServe())
+	return server.ListenAndServe()
+}
+
+func newStore(ctx context.Context, conf config.Config) (storage.Store, func() error, error) {
+	backend := conf.StorageBackend
+	if backend == "" {
+		backend = "gcs"
+		if conf.IsDev() {
+			backend = "file"
+		}
+	}
+	switch backend {
+	case "file":
+		return storage.NewFileStore("data"), func() error { return nil }, nil
+	case "gcs":
+		if conf.BucketName == "" {
+			return nil, nil, fmt.Errorf("CLOUD_STORAGE_BUCKET is required for GCS storage")
+		}
+		client, err := gcs.NewClient(ctx, option.WithScopes(gcs.ScopeReadWrite))
+		if err != nil {
+			return nil, nil, fmt.Errorf("initialize GCS storage: %w", err)
+		}
+		return storage.NewGCSStore(client, conf.BucketName), client.Close, nil
+	default:
+		return nil, nil, fmt.Errorf("invalid WATCHLIST_STORAGE %q: want file or gcs", backend)
+	}
 }

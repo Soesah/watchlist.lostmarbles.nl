@@ -1,8 +1,8 @@
 package watchlist
 
 import (
+	"context"
 	"errors"
-	"net/http"
 
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/models"
 	"github.com/Soesah/watchlist.lostmarbles.nl/api/util"
@@ -26,12 +26,12 @@ var (
 )
 
 // GetWatchList returns the whole watch list
-func GetWatchList(r *http.Request) ([]interface{}, error) {
+func (s *Service) GetWatchList(ctx context.Context) ([]interface{}, error) {
 	list := make([]interface{}, 0)
 	empty := make([]string, 0)
 
 	// movies
-	movies, err := LoadMovies(r)
+	movies, err := s.LoadMovies(ctx)
 	if err != nil {
 		return list, err
 	}
@@ -44,7 +44,7 @@ func GetWatchList(r *http.Request) ([]interface{}, error) {
 	}
 
 	// series
-	series, err := LoadSeries(r)
+	series, err := s.LoadSeries(ctx)
 	if err != nil {
 		return list, err
 	}
@@ -54,7 +54,7 @@ func GetWatchList(r *http.Request) ([]interface{}, error) {
 	}
 
 	// documentaries
-	documentaries, err := LoadDocumentaries(r)
+	documentaries, err := s.LoadDocumentaries(ctx)
 	if err != nil {
 		return list, err
 	}
@@ -67,7 +67,7 @@ func GetWatchList(r *http.Request) ([]interface{}, error) {
 	}
 
 	// games
-	games, err := LoadGames(r)
+	games, err := s.LoadGames(ctx)
 	if err != nil {
 		return list, err
 	}
@@ -80,7 +80,7 @@ func GetWatchList(r *http.Request) ([]interface{}, error) {
 	}
 
 	// franchises
-	franchises, err := LoadFranchises(r)
+	franchises, err := s.LoadFranchises(ctx)
 	if err != nil {
 		return list, err
 	}
@@ -96,7 +96,7 @@ func GetWatchList(r *http.Request) ([]interface{}, error) {
 }
 
 // ToggleItemWatched toggles a movie, documentary or game to watched
-func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interface{}, string, error) {
+func (s *Service) ToggleItemWatched(itemType string, imdbID string, ctx context.Context) (interface{}, string, error) {
 
 	var item interface{}
 	var watched string
@@ -106,7 +106,7 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 
 	if itemType == typeMOVIE {
 		var updated []models.Movie
-		movies, err := LoadMovies(r)
+		movies, err := s.LoadMovies(ctx)
 
 		if err != nil {
 			return item, "", err
@@ -129,7 +129,7 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 			return nil, "", errMovieNotFound
 		}
 
-		err = StoreMovies(updated, r)
+		err = s.StoreMovies(updated, ctx)
 
 		if err != nil {
 			return item, "", err
@@ -138,7 +138,7 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 
 	if itemType == typeDOCUMENTARY {
 		var updated []models.Documentary
-		documentaries, err := LoadDocumentaries(r)
+		documentaries, err := s.LoadDocumentaries(ctx)
 
 		if err != nil {
 			return item, "", err
@@ -161,7 +161,7 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 			return nil, "", errDocumentaryNotFound
 		}
 
-		err = StoreDocumentaries(updated, r)
+		err = s.StoreDocumentaries(updated, ctx)
 
 		if err != nil {
 			return item, "", err
@@ -170,7 +170,7 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 
 	if itemType == typeGAME {
 		var updated []models.Game
-		games, err := LoadGames(r)
+		games, err := s.LoadGames(ctx)
 
 		if err != nil {
 			return item, "", err
@@ -193,7 +193,7 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 			return nil, "", errGameNotFound
 		}
 
-		err = StoreGames(updated, r)
+		err = s.StoreGames(updated, ctx)
 
 		if err != nil {
 			return item, "", err
@@ -204,12 +204,12 @@ func ToggleItemWatched(itemType string, imdbID string, r *http.Request) (interfa
 }
 
 // ToggleSeriesWatched toggles an entire series to watched/unwatched
-func ToggleSeriesWatched(imdbID string, set bool, r *http.Request) (models.Series, string, error) {
+func (s *Service) ToggleSeriesWatched(imdbID string, set bool, ctx context.Context) (models.Series, string, error) {
 	var updated []models.Series
 	var series models.Series
 	watched := "not watched"
 
-	seriess, err := LoadSeries(r)
+	seriess, err := s.LoadSeries(ctx)
 
 	if err != nil {
 		return series, watched, err
@@ -257,19 +257,19 @@ func ToggleSeriesWatched(imdbID string, set bool, r *http.Request) (models.Serie
 		return series, "", errSeriesNotFound
 	}
 
-	err = StoreSeries(updated, r)
+	err = s.StoreSeries(updated, ctx)
 
 	return series, watched, err
 }
 
 // ToggleSeasonWatched toggles an entire season to watched/unwatched
-func ToggleSeasonWatched(imdbID string, seasonNr int64, set bool, r *http.Request) (models.Series, string, error) {
+func (s *Service) ToggleSeasonWatched(imdbID string, seasonNr int64, set bool, ctx context.Context) (models.Series, string, error) {
 	var updated []models.Series
 	var series models.Series
 	watched := "not watched"
 	foundSeason := false
 
-	seriess, err := LoadSeries(r)
+	seriess, err := s.LoadSeries(ctx)
 
 	if err != nil {
 		return series, watched, err
@@ -325,19 +325,19 @@ func ToggleSeasonWatched(imdbID string, seasonNr int64, set bool, r *http.Reques
 		return series, "", errors.New("Season not found")
 	}
 
-	err = StoreSeries(updated, r)
+	err = s.StoreSeries(updated, ctx)
 
 	return series, watched, err
 }
 
 // ToggleEpisodeWatched toggles an episode to watched/unwatched
-func ToggleEpisodeWatched(imdbID string, seasonNr int64, episodeNr int64, r *http.Request) (models.Series, string, error) {
+func (s *Service) ToggleEpisodeWatched(imdbID string, seasonNr int64, episodeNr int64, ctx context.Context) (models.Series, string, error) {
 	var updated []models.Series
 	var series models.Series
 	watched := "not watched"
 	foundEpisode := false
 
-	seriess, err := LoadSeries(r)
+	seriess, err := s.LoadSeries(ctx)
 
 	if err != nil {
 		return series, watched, err
@@ -397,14 +397,14 @@ func ToggleEpisodeWatched(imdbID string, seasonNr int64, episodeNr int64, r *htt
 		return series, "", errors.New("Episode not found")
 	}
 
-	err = StoreSeries(updated, r)
+	err = s.StoreSeries(updated, ctx)
 
 	return series, watched, err
 }
 
 // AddMovie adds a movie
-func AddMovie(movie models.Movie, r *http.Request) (models.Movie, error) {
-	movies, err := LoadMovies(r)
+func (s *Service) AddMovie(movie models.Movie, ctx context.Context) (models.Movie, error) {
+	movies, err := s.LoadMovies(ctx)
 
 	if err != nil {
 		return movie, err
@@ -412,7 +412,7 @@ func AddMovie(movie models.Movie, r *http.Request) (models.Movie, error) {
 
 	movies = append(movies, movie)
 
-	err = StoreMovies(movies, r)
+	err = s.StoreMovies(movies, ctx)
 
 	if err != nil {
 		return movie, err
@@ -422,8 +422,8 @@ func AddMovie(movie models.Movie, r *http.Request) (models.Movie, error) {
 }
 
 // AddSeries adds a series
-func AddSeries(series models.Series, r *http.Request) (models.Series, error) {
-	seriess, err := LoadSeries(r)
+func (s *Service) AddSeries(series models.Series, ctx context.Context) (models.Series, error) {
+	seriess, err := s.LoadSeries(ctx)
 
 	if err != nil {
 		return series, err
@@ -431,7 +431,7 @@ func AddSeries(series models.Series, r *http.Request) (models.Series, error) {
 
 	seriess = append(seriess, series)
 
-	err = StoreSeries(seriess, r)
+	err = s.StoreSeries(seriess, ctx)
 
 	if err != nil {
 		return series, err
@@ -441,8 +441,8 @@ func AddSeries(series models.Series, r *http.Request) (models.Series, error) {
 }
 
 // AddDocumentary adds a documentary
-func AddDocumentary(documentary models.Documentary, r *http.Request) (models.Documentary, error) {
-	documentaries, err := LoadDocumentaries(r)
+func (s *Service) AddDocumentary(documentary models.Documentary, ctx context.Context) (models.Documentary, error) {
+	documentaries, err := s.LoadDocumentaries(ctx)
 
 	if err != nil {
 		return documentary, err
@@ -450,7 +450,7 @@ func AddDocumentary(documentary models.Documentary, r *http.Request) (models.Doc
 
 	documentaries = append(documentaries, documentary)
 
-	err = StoreDocumentaries(documentaries, r)
+	err = s.StoreDocumentaries(documentaries, ctx)
 
 	if err != nil {
 		return documentary, err
@@ -460,8 +460,8 @@ func AddDocumentary(documentary models.Documentary, r *http.Request) (models.Doc
 }
 
 // AddGame adds a game
-func AddGame(game models.Game, r *http.Request) (models.Game, error) {
-	games, err := LoadGames(r)
+func (s *Service) AddGame(game models.Game, ctx context.Context) (models.Game, error) {
+	games, err := s.LoadGames(ctx)
 
 	if err != nil {
 		return game, err
@@ -469,7 +469,7 @@ func AddGame(game models.Game, r *http.Request) (models.Game, error) {
 
 	games = append(games, game)
 
-	err = StoreGames(games, r)
+	err = s.StoreGames(games, ctx)
 
 	if err != nil {
 		return game, err
@@ -479,8 +479,8 @@ func AddGame(game models.Game, r *http.Request) (models.Game, error) {
 }
 
 // AddFranchise adds a franchise
-func AddFranchise(franchise models.Franchise, r *http.Request) (models.Franchise, error) {
-	franchises, err := LoadFranchises(r)
+func (s *Service) AddFranchise(franchise models.Franchise, ctx context.Context) (models.Franchise, error) {
+	franchises, err := s.LoadFranchises(ctx)
 
 	if err != nil {
 		return franchise, err
@@ -488,7 +488,7 @@ func AddFranchise(franchise models.Franchise, r *http.Request) (models.Franchise
 
 	franchises = append(franchises, franchise)
 
-	err = StoreFranchises(franchises, r)
+	err = s.StoreFranchises(franchises, ctx)
 
 	if err != nil {
 		return franchise, err
@@ -498,9 +498,9 @@ func AddFranchise(franchise models.Franchise, r *http.Request) (models.Franchise
 }
 
 // GetMovie returns a movie
-func GetMovie(imdbID string, r *http.Request) (models.Movie, error) {
+func (s *Service) GetMovie(imdbID string, ctx context.Context) (models.Movie, error) {
 	var movie models.Movie
-	movies, err := LoadMovies(r)
+	movies, err := s.LoadMovies(ctx)
 
 	if err != nil {
 		return movie, err
@@ -520,9 +520,9 @@ func GetMovie(imdbID string, r *http.Request) (models.Movie, error) {
 }
 
 // GetSeries returns a series
-func GetSeries(imdbID string, r *http.Request) (models.Series, error) {
+func (s *Service) GetSeries(imdbID string, ctx context.Context) (models.Series, error) {
 	var series models.Series
-	seriess, err := LoadSeries(r)
+	seriess, err := s.LoadSeries(ctx)
 
 	if err != nil {
 		return series, err
@@ -542,9 +542,9 @@ func GetSeries(imdbID string, r *http.Request) (models.Series, error) {
 }
 
 // GetDocumentary returns a documentary
-func GetDocumentary(imdbID string, r *http.Request) (models.Documentary, error) {
+func (s *Service) GetDocumentary(imdbID string, ctx context.Context) (models.Documentary, error) {
 	var documentary models.Documentary
-	documentaries, err := LoadDocumentaries(r)
+	documentaries, err := s.LoadDocumentaries(ctx)
 
 	if err != nil {
 		return documentary, err
@@ -564,9 +564,9 @@ func GetDocumentary(imdbID string, r *http.Request) (models.Documentary, error) 
 }
 
 // GetGame returns a documentary
-func GetGame(imdbID string, r *http.Request) (models.Game, error) {
+func (s *Service) GetGame(imdbID string, ctx context.Context) (models.Game, error) {
 	var game models.Game
-	games, err := LoadGames(r)
+	games, err := s.LoadGames(ctx)
 
 	if err != nil {
 		return game, err
@@ -586,9 +586,9 @@ func GetGame(imdbID string, r *http.Request) (models.Game, error) {
 }
 
 // GetFranchise returns a documentary
-func GetFranchise(imdbID string, r *http.Request) (models.Franchise, error) {
+func (s *Service) GetFranchise(imdbID string, ctx context.Context) (models.Franchise, error) {
 	var franchise models.Franchise
-	franchises, err := LoadFranchises(r)
+	franchises, err := s.LoadFranchises(ctx)
 
 	if err != nil {
 		return franchise, err
@@ -608,9 +608,9 @@ func GetFranchise(imdbID string, r *http.Request) (models.Franchise, error) {
 }
 
 // UpdateMovie returns a movie
-func UpdateMovie(movie models.Movie, r *http.Request) (models.Movie, error) {
+func (s *Service) UpdateMovie(movie models.Movie, ctx context.Context) (models.Movie, error) {
 	var updated []models.Movie
-	movies, err := LoadMovies(r)
+	movies, err := s.LoadMovies(ctx)
 
 	if err != nil {
 		return movie, err
@@ -631,7 +631,7 @@ func UpdateMovie(movie models.Movie, r *http.Request) (models.Movie, error) {
 		return movie, errMovieNotFound
 	}
 
-	err = StoreMovies(updated, r)
+	err = s.StoreMovies(updated, ctx)
 
 	if err != nil {
 		return movie, err
@@ -641,8 +641,8 @@ func UpdateMovie(movie models.Movie, r *http.Request) (models.Movie, error) {
 }
 
 // UpdateSeries updates a series
-func UpdateSeries(series models.Series, r *http.Request) (models.Series, error) {
-	items, err := LoadSeries(r)
+func (s *Service) UpdateSeries(series models.Series, ctx context.Context) (models.Series, error) {
+	items, err := s.LoadSeries(ctx)
 	if err != nil {
 		return series, err
 	}
@@ -664,13 +664,13 @@ func UpdateSeries(series models.Series, r *http.Request) (models.Series, error) 
 	}
 	series.PreviousImdbID = ""
 	updated = append(updated, series)
-	return series, StoreSeries(updated, r)
+	return series, s.StoreSeries(updated, ctx)
 }
 
 // UpdateDocumentary returns a documentary
-func UpdateDocumentary(documentary models.Documentary, r *http.Request) (models.Documentary, error) {
+func (s *Service) UpdateDocumentary(documentary models.Documentary, ctx context.Context) (models.Documentary, error) {
 	var updated []models.Documentary
-	documentaries, err := LoadDocumentaries(r)
+	documentaries, err := s.LoadDocumentaries(ctx)
 
 	if err != nil {
 		return documentary, err
@@ -690,7 +690,7 @@ func UpdateDocumentary(documentary models.Documentary, r *http.Request) (models.
 		return documentary, errDocumentaryNotFound
 	}
 
-	err = StoreDocumentaries(updated, r)
+	err = s.StoreDocumentaries(updated, ctx)
 
 	if err != nil {
 		return documentary, err
@@ -700,9 +700,9 @@ func UpdateDocumentary(documentary models.Documentary, r *http.Request) (models.
 }
 
 // UpdateGame returns a movie
-func UpdateGame(game models.Game, r *http.Request) (models.Game, error) {
+func (s *Service) UpdateGame(game models.Game, ctx context.Context) (models.Game, error) {
 	var updated []models.Game
-	games, err := LoadGames(r)
+	games, err := s.LoadGames(ctx)
 
 	if err != nil {
 		return game, err
@@ -722,7 +722,7 @@ func UpdateGame(game models.Game, r *http.Request) (models.Game, error) {
 		return game, errGameNotFound
 	}
 
-	err = StoreGames(updated, r)
+	err = s.StoreGames(updated, ctx)
 
 	if err != nil {
 		return game, err
@@ -732,9 +732,9 @@ func UpdateGame(game models.Game, r *http.Request) (models.Game, error) {
 }
 
 // UpdateFranchise returns a movie
-func UpdateFranchise(franchise models.Franchise, r *http.Request) (models.Franchise, error) {
+func (s *Service) UpdateFranchise(franchise models.Franchise, ctx context.Context) (models.Franchise, error) {
 	var updated []models.Franchise
-	franchises, err := LoadFranchises(r)
+	franchises, err := s.LoadFranchises(ctx)
 
 	if err != nil {
 		return franchise, err
@@ -754,7 +754,7 @@ func UpdateFranchise(franchise models.Franchise, r *http.Request) (models.Franch
 		return franchise, errFranchiseNotFound
 	}
 
-	err = StoreFranchises(updated, r)
+	err = s.StoreFranchises(updated, ctx)
 
 	if err != nil {
 		return franchise, err
@@ -764,10 +764,10 @@ func UpdateFranchise(franchise models.Franchise, r *http.Request) (models.Franch
 }
 
 // DeleteMovie deletes a movie
-func DeleteMovie(imdbID string, r *http.Request) error {
+func (s *Service) DeleteMovie(imdbID string, ctx context.Context) error {
 
 	var updated []models.Movie
-	movies, err := LoadMovies(r)
+	movies, err := s.LoadMovies(ctx)
 
 	if err != nil {
 		return err
@@ -786,7 +786,7 @@ func DeleteMovie(imdbID string, r *http.Request) error {
 		return errMovieNotFound
 	}
 
-	err = StoreMovies(updated, r)
+	err = s.StoreMovies(updated, ctx)
 
 	if err != nil {
 		return err
@@ -796,10 +796,10 @@ func DeleteMovie(imdbID string, r *http.Request) error {
 }
 
 // DeleteSeries deletes a series
-func DeleteSeries(imdbID string, r *http.Request) error {
+func (s *Service) DeleteSeries(imdbID string, ctx context.Context) error {
 
 	var updated []models.Series
-	series, err := LoadSeries(r)
+	series, err := s.LoadSeries(ctx)
 
 	if err != nil {
 		return err
@@ -818,7 +818,7 @@ func DeleteSeries(imdbID string, r *http.Request) error {
 		return errSeriesNotFound
 	}
 
-	err = StoreSeries(updated, r)
+	err = s.StoreSeries(updated, ctx)
 
 	if err != nil {
 		return err
@@ -828,9 +828,9 @@ func DeleteSeries(imdbID string, r *http.Request) error {
 }
 
 // DeleteDocumentary deletes a documentary
-func DeleteDocumentary(imdbID string, r *http.Request) error {
+func (s *Service) DeleteDocumentary(imdbID string, ctx context.Context) error {
 	var updated []models.Documentary
-	documentaries, err := LoadDocumentaries(r)
+	documentaries, err := s.LoadDocumentaries(ctx)
 
 	if err != nil {
 		return err
@@ -849,7 +849,7 @@ func DeleteDocumentary(imdbID string, r *http.Request) error {
 		return errMovieNotFound
 	}
 
-	err = StoreDocumentaries(updated, r)
+	err = s.StoreDocumentaries(updated, ctx)
 
 	if err != nil {
 		return err
@@ -859,9 +859,9 @@ func DeleteDocumentary(imdbID string, r *http.Request) error {
 }
 
 // DeleteGame deletes a game
-func DeleteGame(imdbID string, r *http.Request) error {
+func (s *Service) DeleteGame(imdbID string, ctx context.Context) error {
 	var updated []models.Game
-	games, err := LoadGames(r)
+	games, err := s.LoadGames(ctx)
 
 	if err != nil {
 		return err
@@ -880,7 +880,7 @@ func DeleteGame(imdbID string, r *http.Request) error {
 		return errGameNotFound
 	}
 
-	err = StoreGames(updated, r)
+	err = s.StoreGames(updated, ctx)
 
 	if err != nil {
 		return err
@@ -890,9 +890,9 @@ func DeleteGame(imdbID string, r *http.Request) error {
 }
 
 // DeleteFranchise deletes a franchise
-func DeleteFranchise(imdbID string, r *http.Request) error {
+func (s *Service) DeleteFranchise(imdbID string, ctx context.Context) error {
 	var updated []models.Franchise
-	franchises, err := LoadFranchises(r)
+	franchises, err := s.LoadFranchises(ctx)
 
 	if err != nil {
 		return err
@@ -911,7 +911,7 @@ func DeleteFranchise(imdbID string, r *http.Request) error {
 		return errFranchiseNotFound
 	}
 
-	err = StoreFranchises(updated, r)
+	err = s.StoreFranchises(updated, ctx)
 
 	if err != nil {
 		return err

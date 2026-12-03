@@ -8,12 +8,13 @@ import (
 
 // Config provides some config options
 type Config struct {
-	ENVIRONMENT string `env:"ENVIRONMENT"`
-	DistFolder  string `env:"DIST_FOLDER"`
-	OMDBApiKey  string `env:"OMDB_KEY"`
-	BucketName  string `env:"CLOUD_STORAGE_BUCKET"`
-	APIUser     string `env:"WATCHLIST_API_USER"`
-	APIPassword string `env:"WATCHLIST_API_PASSWORD"`
+	ENVIRONMENT    string `env:"ENVIRONMENT"`
+	DistFolder     string `env:"DIST_FOLDER"`
+	OMDBApiKey     string `env:"OMDB_KEY"`
+	BucketName     string `env:"CLOUD_STORAGE_BUCKET"`
+	StorageBackend string `env:"WATCHLIST_STORAGE"`
+	APIUser        string `env:"WATCHLIST_API_USER"`
+	APIPassword    string `env:"WATCHLIST_API_PASSWORD"`
 }
 
 var conf = Config{}
