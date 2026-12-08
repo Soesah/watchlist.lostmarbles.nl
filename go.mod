@@ -1,16 +1,16 @@
 module github.com/Soesah/watchlist.lostmarbles.nl
 
-go 1.26.0
+go 1.27.0
+
+toolchain go1.27.4
 
 require (
 	cloud.google.com/go/storage v1.71.1
 	github.com/caarlos0/env v3.5.0+incompatible
-	golang.org/x/oauth2 v0.38.0
-	golang.org/x/sys v0.50.0 // indirect
+	github.com/go-chi/chi/v5 v5.5.0
+	github.com/joho/godotenv v1.5.1
 	google.golang.org/api v0.317.0
 )
-
-require github.com/go-chi/chi/v5 v5.5.0
 
 require (
 	cel.dev/expr v0.26.0 // indirect
@@ -34,7 +34,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.25 // indirect
 	github.com/googleapis/gax-go/v2 v2.27.0 // indirect
-	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 // indirect
 	github.com/spiffe/go-spiffe/v2 v2.9.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
@@ -49,7 +48,9 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2 // indirect
