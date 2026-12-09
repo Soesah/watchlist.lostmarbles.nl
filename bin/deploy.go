@@ -13,8 +13,9 @@ import (
 
 // PackageJSON maps the fields you want to extract from package.json
 type PackageJSON struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
+	Name           string `json:"name"`
+	Version        string `json:"version"`
+	PackageManager string `json:"packageManager"`
 }
 
 type Version struct {
@@ -188,7 +189,7 @@ func updateVersion(newVersion string) error {
 		return fmt.Errorf("failed to write %s: %w", path, err)
 	}
 
-	if err := runCommand("yarn", "version", "--new-version", newVersion, "--no-git-tag-version"); err != nil {
+	if err := runCommand("yarn", "version", newVersion, "--immediate"); err != nil {
 		return fmt.Errorf("failed to update version: %w", err)
 	}
 
@@ -272,12 +273,23 @@ func deploy(args []string) error {
 		return fmt.Errorf("\033[33mFailed to calculate next version: \033[0m%w", err)
 	}
 
+	expectedYarnVersion, ok := strings.CutPrefix(pkg.PackageManager, "yarn@")
+	if !ok {
+		return fmt.Errorf("package.json must pin Yarn in packageManager")
+	}
+	parsedYarnVersion, err := parseSemver(expectedYarnVersion)
+	if err != nil {
+		return fmt.Errorf("invalid pinned Yarn version %q: %w", expectedYarnVersion, err)
+	}
+	if parsedYarnVersion.Major != 4 {
+		return fmt.Errorf("Yarn 4 is required, package.json pins %q", expectedYarnVersion)
+	}
 	yarnVersion, err := commandOutput("yarn", "--version")
 	if err != nil {
 		return fmt.Errorf("failed to check Yarn version: %w", err)
 	}
-	if !strings.HasPrefix(yarnVersion, "1.") {
-		return fmt.Errorf("Yarn Classic (1.x) is required, found %q", yarnVersion)
+	if yarnVersion != expectedYarnVersion {
+		return fmt.Errorf("Yarn %s is required, found %q", expectedYarnVersion, yarnVersion)
 	}
 	tag := "v" + updated
 	existingTag, err := gitOutput("tag", "--list", tag)
@@ -324,7 +336,7 @@ func deploy(args []string) error {
 
 	fmt.Printf("\n\033[90m  V. \033[31mDeploying\033[0m")
 
-	if err := runCommand("yarn", "deploy"); err != nil {
+	if err := runCommand("yarn", "run", "deploy"); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed to deploy. \033[33m(%w)", err)
 	}
 	fmt.Printf("\n     Deployed successfully")

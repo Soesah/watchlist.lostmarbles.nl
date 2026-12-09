@@ -1,6 +1,7 @@
 {
   "name": "watchlist.lostmarbles.nl",
   "version": "2.5.0",
+  "packageManager": "yarn@4.19.0",
   "private": true,
   "scripts": {
     "serve": "vite",
@@ -12,7 +13,7 @@
     "major": "go run ./bin/deploy.go major",
     "minor": "go run ./bin/deploy.go minor",
     "patch": "go run ./bin/deploy.go patch",
-    "deploy": "yarn build && gcloud app deploy app.yaml --project watchlist-lost-marbles -q",
+    "deploy": "yarn run build && gcloud app deploy app.yaml --project watchlist-lost-marbles -q",
     "preview": "vite preview"
   },
   "dependencies": {

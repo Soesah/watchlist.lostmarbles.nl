@@ -49,55 +49,58 @@ receive the request context, including cancellation.
 
 ## Project setup
 
-Use Yarn Classic (1.x) to install dependencies and run package scripts.
+Use Node.js `^22.22.2`, `^24.15.0`, or `>=26.0.0`. Install Corepack if it is
+not included with Node.js, then enable it (`corepack enable`) to use the Yarn
+version pinned in `package.json`. Dependencies use the `node_modules` linker.
 
 ```bash
-yarn install --frozen-lockfile
+yarn install --immutable
 ```
 
 ### Compiles and hot-reloads for development
 
 ```bash
-yarn serve
+yarn run serve
 ```
 
 ### Compiles and minifies for production
 
 ```bash
-yarn build
+yarn run build
 ```
 
 ### your tests
 
 ```bash
-yarn test
+yarn run test
 ```
 
 ### your unit tests
 
 ```bash
-yarn test:unit
+yarn run test:unit
 ```
 
 ### Type-check the app
 
 ```bash
-yarn typecheck
+yarn run typecheck
 ```
 
 ### Release deployment
 
-Run the release script for the desired version bump, for example `yarn minor`;
-substitute `patch` or `major` as needed. The release flow requires Yarn Classic
-(1.x) on the PATH, a clean checkout of `develop`, and local `develop` and
-`master` branches matching their freshly fetched `origin` counterparts.
+Run the release script for the desired version bump, for example
+`yarn run minor`; substitute `patch` or `major` as needed. The release flow
+requires the pinned Yarn version on the PATH, a clean checkout of `develop`,
+and local `develop` and `master` branches matching their freshly fetched `origin`
+counterparts.
 `master` must also be an ancestor of `develop`. The release flow creates a
 `Release <version>` commit containing `package.json` and `src/version.json`,
 creates an annotated `v<version>` tag, pushes the tag and `master`, deploys,
 and then updates and pushes `develop`.
 
-The separate `yarn deploy` script builds and deploys the current checkout only;
-it does not select a version bump or perform the release steps above.
+The separate `yarn run deploy` script builds and deploys the current checkout
+only; it does not select a version bump or perform the release steps above.
 
 The script stops on the first failure without rolling back earlier steps. Before
 retrying, inspect the current branch, worktree, release commit and local and

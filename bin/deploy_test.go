@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,13 +41,13 @@ func TestDeployStopsOnFailure(t *testing.T) {
 	}{
 		{"git checkout master", "git rebase develop"},
 		{"git rebase develop", "yarn version"},
-		{"yarn version --new-version 1.2.4 --no-git-tag-version", "git add package.json src/version.json"},
+		{"yarn version 1.2.4 --immediate", "git add package.json src/version.json"},
 		{"git add package.json src/version.json", "git commit"},
 		{"git commit -m Release 1.2.4 -- package.json src/version.json", "git tag"},
 		{"git tag -a v1.2.4 -m v1.2.4", "git push"},
 		{"git push origin refs/tags/v1.2.4 -q", "git push origin master -q"},
-		{"git push origin master -q", "yarn deploy"},
-		{"yarn deploy", "git checkout develop -q"},
+		{"git push origin master -q", "yarn run deploy"},
+		{"yarn run deploy", "git checkout develop -q"},
 		{"git checkout develop -q", "git rebase master"},
 		{"git rebase master", "git push origin develop -q"},
 		{"git push origin develop -q", "Application test deployed successfully"},
@@ -74,7 +75,7 @@ func TestDeploySuccess(t *testing.T) {
 		t.Fatalf("expected success, got error %v and output %q", err, output)
 	}
 	for _, command := range []string{
-		"yarn version --new-version 1.2.4 --no-git-tag-version",
+		"yarn version 1.2.4 --immediate",
 		"git commit -m Release 1.2.4 -- package.json src/version.json",
 		"git tag -a v1.2.4 -m v1.2.4",
 		"git push origin refs/tags/v1.2.4 -q",
@@ -102,7 +103,11 @@ func TestDeployPreflight(t *testing.T) {
 		{"master not in develop", "git merge-base --is-ancestor refs/heads/master refs/heads/develop", "", "master must be an ancestor of develop"},
 		{"missing local master", "git rev-parse --verify refs/heads/master", "", "failed to resolve local master"},
 		{"missing yarn", "yarn --version", "", "failed to check Yarn version"},
-		{"wrong yarn version", "", "TEST_YARN_VERSION=4.0.0", "Yarn Classic (1.x) is required"},
+		{"wrong yarn version", "", "TEST_YARN_VERSION=1.22.22", "Yarn 4.19.0 is required"},
+		{"different yarn version", "", "TEST_YARN_VERSION=4.0.0", "Yarn 4.19.0 is required"},
+		{"missing yarn pin", "", "TEST_PACKAGE_MANAGER=missing", "package.json must pin Yarn in packageManager"},
+		{"invalid yarn pin", "", "TEST_PACKAGE_MANAGER=yarn@invalid", "invalid pinned Yarn version"},
+		{"classic yarn pin", "", "TEST_PACKAGE_MANAGER=yarn@1.22.22", "Yarn 4 is required"},
 		{"tag exists", "", "TEST_TAG=v1.2.4", "release tag v1.2.4 already exists"},
 		{"tag lookup failure", "git tag --list v1.2.4", "", "failed to check release tag"},
 	}
@@ -209,18 +214,44 @@ func TestReleaseCommitAndTag(t *testing.T) {
 	runGit("config", "user.email", "test@example.invalid")
 	runGit("config", "commit.gpgsign", "false")
 	runGit("config", "tag.gpgsign", "false")
+	yarnBin := os.Getenv("TEST_REAL_YARN_BIN")
+	manifest := `{"name":"test","version":"1.2.3","packageManager":"yarn@4.19.0"}`
+	var lockfile []byte
+	if yarnBin != "" {
+		data, err := os.ReadFile("../package.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pkg map[string]json.RawMessage
+		if err := json.Unmarshal(data, &pkg); err != nil {
+			t.Fatal(err)
+		}
+		pkg["version"] = json.RawMessage(`"1.2.3"`)
+		data, err = json.MarshalIndent(pkg, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		manifest = string(data)
+		lockfile, err = os.ReadFile("../yarn.lock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "yarn.lock"), lockfile, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for path, content := range map[string]string{
-		"package.json":     `{"name":"test","version":"1.2.3"}`,
+		"package.json":     manifest,
+		".yarnrc.yml":      "nodeLinker: node-modules\npreferDeferredVersions: true\n",
 		"src/version.json": `{"major":1,"minor":2,"patch":3}`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	yarnBin := os.Getenv("TEST_REAL_YARN_BIN")
 	if yarnBin == "" {
 		yarnBin = filepath.Join(dir, "bin")
-		script := "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$COMMAND_LOG\"\nprintf '%s' '{\"name\":\"test\",\"version\":\"1.2.4\"}' > package.json\n"
+		script := "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$COMMAND_LOG\"\nprintf '%s' '{\"name\":\"test\",\"version\":\"1.2.4\",\"packageManager\":\"yarn@4.19.0\"}' > package.json\n"
 		if err := os.WriteFile(filepath.Join(yarnBin, "yarn"), []byte(script), 0755); err != nil {
 			t.Fatal(err)
 		}
@@ -250,9 +281,15 @@ func TestReleaseCommitAndTag(t *testing.T) {
 	if got, head := runGit("rev-parse", "v1.2.4^{}"), runGit("rev-parse", "HEAD"); got != head {
 		t.Errorf("tag points to %s, expected %s", got, head)
 	}
+	if lockfile != nil {
+		got, err := os.ReadFile(filepath.Join(dir, "yarn.lock"))
+		if err != nil || string(got) != string(lockfile) {
+			t.Errorf("version update changed yarn.lock: %v", err)
+		}
+	}
 	if os.Getenv("TEST_REAL_YARN_BIN") == "" {
 		log, err := os.ReadFile(logPath)
-		if err != nil || strings.TrimSpace(string(log)) != "version --new-version 1.2.4 --no-git-tag-version" {
+		if err != nil || strings.TrimSpace(string(log)) != "version 1.2.4 --immediate" {
 			t.Errorf("unexpected yarn invocation %q: %v", log, err)
 		}
 	}
@@ -267,7 +304,13 @@ func runDeployTest(t *testing.T, failCommand string, extraEnv ...string) (string
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"test","version":"1.2.3"}`), 0644); err != nil {
+	manager := "yarn@4.19.0"
+	for _, entry := range extraEnv {
+		if strings.HasPrefix(entry, "TEST_PACKAGE_MANAGER=") {
+			manager = strings.TrimPrefix(entry, "TEST_PACKAGE_MANAGER=")
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"test","version":"1.2.3","packageManager":"`+manager+`"}`), 0644); err != nil {
 		t.Fatal(err)
 	}
 	script := `#!/bin/sh
@@ -284,11 +327,11 @@ elif [ "$command" = "git status --porcelain --untracked-files=normal" ]; then
 elif [ "$1" = "rev-parse" ] && [ "$2" = "--verify" ]; then
   if [ "$3" = "$DIFFERENT_REF" ]; then echo different; else echo same; fi
 elif [ "$command" = "yarn --version" ]; then
-  echo "${TEST_YARN_VERSION:-1.22.22}"
+  echo "${TEST_YARN_VERSION:-4.19.0}"
 elif [ "$1" = "tag" ] && [ "$2" = "--list" ]; then
   echo "$TEST_TAG"
-elif [ "$command" = "yarn version --new-version 1.2.4 --no-git-tag-version" ] && [ "$TEST_SKIP_VERSION" != "1" ]; then
-  printf '%s' '{"name":"test","version":"1.2.4"}' > package.json
+elif [ "$command" = "yarn version 1.2.4 --immediate" ] && [ "$TEST_SKIP_VERSION" != "1" ]; then
+  printf '%s' '{"name":"test","version":"1.2.4","packageManager":"yarn@4.19.0"}' > package.json
 fi
 `
 	for _, name := range []string{"git", "yarn"} {
