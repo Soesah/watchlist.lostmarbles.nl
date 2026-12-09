@@ -82,3 +82,18 @@ npm run test:unit
 ```bash
 npm run typecheck
 ```
+
+### Release deployment
+
+Release commands `yarn patch`, `yarn minor`, and `yarn major` require Yarn
+Classic (1.x), a clean checkout of `develop`, and local `develop` and `master`
+branches matching their freshly fetched `origin` counterparts. `master` must
+also be an ancestor of `develop`. They create a
+`v<version>` commit containing `package.json` and `src/version.json`, create an
+annotated tag of the same name, push the tag and `master`, deploy, and then
+update and push `develop`.
+
+The script stops on the first failure without rolling back earlier steps. Before
+retrying, inspect the current branch, worktree, release commit and local and
+remote tags and branches; a failure may have already pushed or deployed a
+release. Resolve any partial release deliberately rather than simply rerunning.

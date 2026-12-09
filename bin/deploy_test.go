@@ -12,6 +12,20 @@ func TestDeployProcess(t *testing.T) {
 	if os.Getenv("DEPLOY_TEST_PROCESS") != "1" {
 		return
 	}
+	if os.Getenv("TEST_PREFLIGHT_ONLY") == "1" {
+		if _, err := checkRepository(); err != nil {
+			_, _ = os.Stderr.WriteString(err.Error())
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	if os.Getenv("TEST_UPDATE_ONLY") == "1" {
+		if err := updateVersion("1.2.4"); err != nil {
+			_, _ = os.Stderr.WriteString(err.Error())
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	if err := deploy([]string{"patch"}); err != nil {
 		_, _ = os.Stderr.WriteString(err.Error())
 		os.Exit(1)
@@ -25,14 +39,17 @@ func TestDeployStopsOnFailure(t *testing.T) {
 		next   string
 	}{
 		{"git checkout master", "git rebase develop"},
-		{"git rebase develop", "git add src/version.json"},
-		{"git add src/version.json", "yarn version"},
-		{"yarn version --new-version 1.2.4", "git push --tags -q"},
-		{"git push --tags -q", "git push -q"},
-		{"git push -q", "yarn deploy"},
+		{"git rebase develop", "yarn version"},
+		{"yarn version --new-version 1.2.4 --no-git-tag-version", "git add package.json src/version.json"},
+		{"git add package.json src/version.json", "git commit"},
+		{"git commit -m v1.2.4 -- package.json src/version.json", "git tag"},
+		{"git tag -a v1.2.4 -m v1.2.4", "git push"},
+		{"git push origin refs/tags/v1.2.4 -q", "git push origin master -q"},
+		{"git push origin master -q", "yarn deploy"},
 		{"yarn deploy", "git checkout develop -q"},
 		{"git checkout develop -q", "git rebase master"},
-		{"git rebase master", "git push -q"},
+		{"git rebase master", "git push origin develop -q"},
+		{"git push origin develop -q", "Application test deployed successfully"},
 	}
 	for _, step := range steps {
 		t.Run(step.failed, func(t *testing.T) {
@@ -52,9 +69,21 @@ func TestDeployStopsOnFailure(t *testing.T) {
 }
 
 func TestDeploySuccess(t *testing.T) {
-	output, _, err := runDeployTest(t, "")
+	output, commands, err := runDeployTest(t, "")
 	if err != nil || !strings.Contains(output, "Application test deployed successfully") {
 		t.Fatalf("expected success, got error %v and output %q", err, output)
+	}
+	for _, command := range []string{
+		"yarn version --new-version 1.2.4 --no-git-tag-version",
+		"git commit -m v1.2.4 -- package.json src/version.json",
+		"git tag -a v1.2.4 -m v1.2.4",
+		"git push origin refs/tags/v1.2.4 -q",
+		"git push origin master -q",
+		"git push origin develop -q",
+	} {
+		if !strings.Contains(commands, command+"\n") {
+			t.Errorf("missing %q in %s", command, commands)
+		}
 	}
 }
 
@@ -70,7 +99,12 @@ func TestDeployPreflight(t *testing.T) {
 		{"fetch failure", "git fetch origin --tags refs/heads/develop:refs/remotes/origin/develop refs/heads/master:refs/remotes/origin/master", "", "failed to fetch origin"},
 		{"develop diverged", "", "DIFFERENT_REF=refs/remotes/origin/develop", "local develop must match origin/develop"},
 		{"master diverged", "", "DIFFERENT_REF=refs/remotes/origin/master", "local master must match origin/master"},
+		{"master not in develop", "git merge-base --is-ancestor refs/heads/master refs/heads/develop", "", "master must be an ancestor of develop"},
 		{"missing local master", "git rev-parse --verify refs/heads/master", "", "failed to resolve local master"},
+		{"missing yarn", "yarn --version", "", "failed to check Yarn version"},
+		{"wrong yarn version", "", "TEST_YARN_VERSION=4.0.0", "Yarn Classic (1.x) is required"},
+		{"tag exists", "", "TEST_TAG=v1.2.4", "release tag v1.2.4 already exists"},
+		{"tag lookup failure", "git tag --list v1.2.4", "", "failed to check release tag"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -82,6 +116,136 @@ func TestDeployPreflight(t *testing.T) {
 				t.Fatalf("checkout occurred after failed preflight: %s", commands)
 			}
 		})
+	}
+}
+
+func TestVersionUpdateMustChangePackage(t *testing.T) {
+	output, commands, err := runDeployTest(t, "", "TEST_SKIP_VERSION=1")
+	if err == nil || !strings.Contains(output, `package.json version is "1.2.3", expected "1.2.4"`) {
+		t.Fatalf("expected version mismatch, got %v: %s", err, output)
+	}
+	if strings.Contains(commands, "git commit") {
+		t.Fatalf("committed an incorrect version: %s", commands)
+	}
+}
+
+func TestPreflightWithLocalRemote(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "work")
+	remote := filepath.Join(root, "remote.git")
+	template := filepath.Join(root, "template")
+	for _, path := range []string{dir, template} {
+		if err := os.Mkdir(path, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	runGit("init", "--initial-branch=develop", "--template="+template, dir)
+	runGit("-C", dir, "config", "user.name", "Test")
+	runGit("-C", dir, "config", "user.email", "test@example.invalid")
+	if err := os.WriteFile(filepath.Join(dir, "tracked"), []byte("initial"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	runGit("-C", dir, "add", "tracked")
+	runGit("-C", dir, "commit", "-m", "initial")
+	runGit("-C", dir, "branch", "master")
+	runGit("clone", "--bare", "--template="+template, dir, remote)
+	runGit("-C", dir, "remote", "add", "origin", remote)
+	check := func() (string, error) {
+		t.Helper()
+		cmd := exec.Command(os.Args[0], "-test.run=^TestDeployProcess$")
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "DEPLOY_TEST_PROCESS=1", "TEST_PREFLIGHT_ONLY=1",
+			"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	if output, err := check(); err != nil {
+		t.Fatalf("preflight failed with synchronized local remote: %v: %s", err, output)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "tracked"), []byte("changed"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := check(); err == nil || !strings.Contains(output, "worktree must be clean") {
+		t.Fatalf("expected dirty worktree failure, got %v: %s", err, output)
+	}
+	runGit("-C", dir, "add", "tracked")
+	runGit("-C", dir, "commit", "-m", "ahead")
+	if output, err := check(); err == nil || !strings.Contains(output, "local develop must match origin/develop") {
+		t.Fatalf("expected divergent branch failure, got %v: %s", err, output)
+	}
+}
+
+func TestReleaseCommitAndTag(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	runGit := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command(git, append([]string{"-C", dir}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	template := filepath.Join(dir, "template")
+	for _, path := range []string{template, filepath.Join(dir, "src"), filepath.Join(dir, "bin")} {
+		if err := os.Mkdir(path, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit("init", "--template="+template)
+	runGit("config", "user.name", "Test")
+	runGit("config", "user.email", "test@example.invalid")
+	runGit("config", "commit.gpgsign", "false")
+	runGit("config", "tag.gpgsign", "false")
+	for path, content := range map[string]string{
+		"package.json":     `{"name":"test","version":"1.2.3"}`,
+		"src/version.json": `{"major":1,"minor":2,"patch":3}`,
+		"bin/yarn":         "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$COMMAND_LOG\"\nprintf '%s' '{\"name\":\"test\",\"version\":\"1.2.4\"}' > package.json\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runGit("add", "package.json", "src/version.json")
+	runGit("commit", "-m", "initial")
+	logPath := filepath.Join(dir, "yarn-command")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestDeployProcess$")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "DEPLOY_TEST_PROCESS=1", "TEST_UPDATE_ONLY=1",
+		"PATH="+filepath.Join(dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"), "COMMAND_LOG="+logPath)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("updateVersion: %v: %s", err, out)
+	}
+	if got := runGit("log", "-1", "--format=%s"); got != "v1.2.4" {
+		t.Errorf("release commit message = %q", got)
+	}
+	if got := runGit("show", "--format=", "--name-only", "HEAD"); got != "package.json\nsrc/version.json" {
+		t.Errorf("release commit files = %q", got)
+	}
+	if got := runGit("show", "HEAD:src/version.json"); got != "{\n  \"major\": 1,\n  \"minor\": 2,\n  \"patch\": 4\n}" {
+		t.Errorf("release version file = %q", got)
+	}
+	if got := runGit("cat-file", "-t", "v1.2.4"); got != "tag" {
+		t.Errorf("release tag type = %q", got)
+	}
+	if got, head := runGit("rev-parse", "v1.2.4^{}"), runGit("rev-parse", "HEAD"); got != head {
+		t.Errorf("tag points to %s, expected %s", got, head)
+	}
+	log, err := os.ReadFile(logPath)
+	if err != nil || strings.TrimSpace(string(log)) != "version --new-version 1.2.4 --no-git-tag-version" {
+		t.Errorf("unexpected yarn invocation %q: %v", log, err)
 	}
 }
 
@@ -110,6 +274,12 @@ elif [ "$command" = "git status --porcelain --untracked-files=normal" ]; then
   echo "$TEST_STATUS"
 elif [ "$1" = "rev-parse" ] && [ "$2" = "--verify" ]; then
   if [ "$3" = "$DIFFERENT_REF" ]; then echo different; else echo same; fi
+elif [ "$command" = "yarn --version" ]; then
+  echo "${TEST_YARN_VERSION:-1.22.22}"
+elif [ "$1" = "tag" ] && [ "$2" = "--list" ]; then
+  echo "$TEST_TAG"
+elif [ "$command" = "yarn version --new-version 1.2.4 --no-git-tag-version" ] && [ "$TEST_SKIP_VERSION" != "1" ]; then
+  printf '%s' '{"name":"test","version":"1.2.4"}' > package.json
 fi
 `
 	for _, name := range []string{"git", "yarn"} {

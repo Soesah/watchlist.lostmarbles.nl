@@ -33,14 +33,18 @@ func getCurrentBranch() (string, error) {
 }
 
 func gitOutput(args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	return commandOutput("git", args...)
+}
+
+func commandOutput(name string, args ...string) (string, error) {
+	cmd := exec.Command(name, args...)
 	out, err := cmd.Output()
 	if err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
-			return "", fmt.Errorf("git %s: %w\nstderr: %s", strings.Join(args, " "), err, exitErr.Stderr)
+			return "", fmt.Errorf("%s %s: %w\nstderr: %s", name, strings.Join(args, " "), err, exitErr.Stderr)
 		}
-		return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+		return "", fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
 	}
 	return strings.TrimSpace(string(out)), nil
 }
@@ -77,6 +81,9 @@ func checkRepository() (string, error) {
 		if local != remote {
 			return "", fmt.Errorf("local %s must match origin/%s before deployment", name, name)
 		}
+	}
+	if err := runCommand("git", "merge-base", "--is-ancestor", "refs/heads/master", "refs/heads/develop"); err != nil {
+		return "", fmt.Errorf("master must be an ancestor of develop before deployment: %w", err)
 	}
 	return branch, nil
 }
@@ -181,14 +188,32 @@ func updateVersion(newVersion string) error {
 		return fmt.Errorf("failed to write %s: %w", path, err)
 	}
 
-	if err := runCommand("git", "add", "src/version.json"); err != nil {
-		return fmt.Errorf("failed to add changed version file: %w", err)
-	}
-
-	if err := runCommand("yarn", "version", "--new-version", newVersion); err != nil {
+	if err := runCommand("yarn", "version", "--new-version", newVersion, "--no-git-tag-version"); err != nil {
 		return fmt.Errorf("failed to update version: %w", err)
 	}
 
+	data, err := os.ReadFile("package.json")
+	if err != nil {
+		return fmt.Errorf("failed to read updated package.json: %w", err)
+	}
+	var pkg PackageJSON
+	if err := json.Unmarshal(data, &pkg); err != nil {
+		return fmt.Errorf("failed to parse updated package.json: %w", err)
+	}
+	if pkg.Version != newVersion {
+		return fmt.Errorf("package.json version is %q, expected %q", pkg.Version, newVersion)
+	}
+
+	if err := runCommand("git", "add", "package.json", "src/version.json"); err != nil {
+		return fmt.Errorf("failed to stage version files: %w", err)
+	}
+	tag := "v" + newVersion
+	if err := runCommand("git", "commit", "-m", tag, "--", "package.json", "src/version.json"); err != nil {
+		return fmt.Errorf("failed to commit version files: %w", err)
+	}
+	if err := runCommand("git", "tag", "-a", tag, "-m", tag); err != nil {
+		return fmt.Errorf("failed to create release tag: %w", err)
+	}
 	return nil
 }
 
@@ -246,6 +271,22 @@ func deploy(args []string) error {
 		return fmt.Errorf("\033[33mFailed to calculate next version: \033[0m%w", err)
 	}
 
+	yarnVersion, err := commandOutput("yarn", "--version")
+	if err != nil {
+		return fmt.Errorf("failed to check Yarn version: %w", err)
+	}
+	if !strings.HasPrefix(yarnVersion, "1.") {
+		return fmt.Errorf("Yarn Classic (1.x) is required, found %q", yarnVersion)
+	}
+	tag := "v" + updated
+	existingTag, err := gitOutput("tag", "--list", tag)
+	if err != nil {
+		return fmt.Errorf("failed to check release tag: %w", err)
+	}
+	if existingTag != "" {
+		return fmt.Errorf("release tag %s already exists", tag)
+	}
+
 	fmt.Printf("\n     \033[1;37mDeploying application %v\033[0m\n", pkg.Name)
 
 	fmt.Printf("\n\033[90m  I. \033[31mSwitching to master\033[0m")
@@ -270,12 +311,12 @@ func deploy(args []string) error {
 
 	fmt.Printf("\n\033[90m IV. \033[31mCreating a tag for release %v\033[0m", updated)
 
-	if err := runCommand("git", "push", "--tags", "-q"); err != nil {
+	if err := runCommand("git", "push", "origin", "refs/tags/"+tag, "-q"); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed to push tags. \033[33m(%w)", err)
 	}
 	fmt.Printf("\n     Tagged 'master' as %v", updated)
 
-	if err := runCommand("git", "push", "-q"); err != nil {
+	if err := runCommand("git", "push", "origin", "master", "-q"); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed to push branch 'master'. \033[33m(%w)", err)
 	}
 	fmt.Printf("\n     Pushed branch 'master' to 'origin/master'")
@@ -301,7 +342,7 @@ func deploy(args []string) error {
 	}
 	fmt.Printf("\n     Rebased 'develop' on branch 'master'")
 
-	if err := runCommand("git", "push", "-q"); err != nil {
+	if err := runCommand("git", "push", "origin", "develop", "-q"); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed push branch 'develop'. \033[33m(%w)", err)
 	}
 	fmt.Printf("\n     Pushed branch 'develop' to 'origin/develop'")
