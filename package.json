@@ -8,13 +8,11 @@
     "test:unit": "vitest run",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest",
-    "store": "gcloud beta emulators datastore start",
     "app": "go run watchlist.go",
     "major": "go run ./bin/deploy.go major",
     "minor": "go run ./bin/deploy.go minor",
     "patch": "go run ./bin/deploy.go patch",
     "deploy": "npm run build && gcloud app deploy app.yaml --project watchlist-lost-marbles -q",
-    "update-index": "cp dev/index.yaml ./index.yaml && gcloud datastore create-indexes index.yaml --project watchlist-lost-marbles -q",
     "preview": "vite preview"
   },
   "dependencies": {
