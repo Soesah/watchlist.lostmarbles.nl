@@ -95,6 +95,7 @@ func TestDeployPreflight(t *testing.T) {
 		env  string
 		want string
 	}{
+		{"branch lookup failure", "git rev-parse --abbrev-ref HEAD", "", "git rev-parse --abbrev-ref HEAD: exit status 1\nstderr: injected failure"},
 		{"wrong branch", "", "TEST_BRANCH=feature", "only deploy from 'develop'"},
 		{"dirty worktree", "", "TEST_STATUS=?? untracked", "worktree must be clean"},
 		{"fetch failure", "git fetch origin --tags refs/heads/develop:refs/remotes/origin/develop refs/heads/master:refs/remotes/origin/master", "", "failed to fetch origin"},

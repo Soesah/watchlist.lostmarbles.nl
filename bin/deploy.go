@@ -11,7 +11,6 @@ import (
 	"strings"
 )
 
-// PackageJSON maps the fields you want to extract from package.json
 type PackageJSON struct {
 	Name           string `json:"name"`
 	Version        string `json:"version"`
@@ -25,12 +24,7 @@ type Version struct {
 }
 
 func getCurrentBranch() (string, error) {
-	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
-	out, err := cmd.Output()
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(out)), nil
+	return commandOutput("git", "rev-parse", "--abbrev-ref", "HEAD")
 }
 
 func gitOutput(args ...string) (string, error) {
@@ -89,12 +83,8 @@ func checkRepository() (string, error) {
 	return branch, nil
 }
 
-// nextSemver calculates the next semantic version based on bumpType ("major", "minor", or "patch").
 func nextSemver(current, bumpType string) (string, error) {
-	// Strip optional leading "v" (e.g., "v0.1.0" -> "0.1.0")
 	clean := strings.TrimPrefix(current, "v")
-
-	// Strip any pre-release or build metadata (e.g., "0.1.0-beta.1" -> "0.1.0")
 	if idx := strings.IndexAny(clean, "-+"); idx != -1 {
 		clean = clean[:idx]
 	}
@@ -134,40 +124,31 @@ func nextSemver(current, bumpType string) (string, error) {
 	return fmt.Sprintf("%d.%d.%d", major, minor, patch), nil
 }
 
-func parseSemver(v string) (Version, error) {
-	// Strip optional leading "v" (e.g., "v1.2.3" -> "1.2.3")
-	clean := strings.TrimPrefix(v, "v")
-
-	// Strip any pre-release or build metadata (e.g., "1.2.3-alpha+001" -> "1.2.3")
+func parseSemver(version string) (Version, error) {
+	clean := strings.TrimPrefix(version, "v")
 	if idx := strings.IndexAny(clean, "-+"); idx != -1 {
 		clean = clean[:idx]
 	}
 
 	parts := strings.Split(clean, ".")
 	if len(parts) != 3 {
-		return Version{}, fmt.Errorf("invalid semver %q: expected MAJOR.MINOR.PATCH", v)
+		return Version{}, fmt.Errorf("invalid semver %q: expected MAJOR.MINOR.PATCH", version)
 	}
 
 	major, err := strconv.Atoi(parts[0])
 	if err != nil || major < 0 {
 		return Version{}, fmt.Errorf("invalid major version %q", parts[0])
 	}
-
 	minor, err := strconv.Atoi(parts[1])
 	if err != nil || minor < 0 {
 		return Version{}, fmt.Errorf("invalid minor version %q", parts[1])
 	}
-
 	patch, err := strconv.Atoi(parts[2])
 	if err != nil || patch < 0 {
 		return Version{}, fmt.Errorf("invalid patch version %q", parts[2])
 	}
 
-	return Version{
-		Major: major,
-		Minor: minor,
-		Patch: patch,
-	}, nil
+	return Version{Major: major, Minor: minor, Patch: patch}, nil
 }
 
 func updateVersion(newVersion string) error {
@@ -194,8 +175,7 @@ func updateVersion(newVersion string) error {
 	if err := runCommand("git", "add", "package.json"); err != nil {
 		return fmt.Errorf("failed to stage package.json: %w", err)
 	}
-	commitMessage := "Release " + newVersion
-	if err := runCommand("git", "commit", "-m", commitMessage, "--", "package.json"); err != nil {
+	if err := runCommand("git", "commit", "-m", "Release "+newVersion, "--", "package.json"); err != nil {
 		return fmt.Errorf("failed to commit package.json: %w", err)
 	}
 	tag := "v" + newVersion
@@ -207,18 +187,14 @@ func updateVersion(newVersion string) error {
 
 func runCommand(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
-
-	// Runs the command, waits for it to finish, and captures stdout
 	_, err := cmd.Output()
 	if err != nil {
-		// Extract stderr if the command exited with a non-zero status
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
 			return fmt.Errorf("command %q failed: %w\nstderr: %s", name, err, string(exitErr.Stderr))
 		}
 		return fmt.Errorf("command %q failed: %w", name, err)
 	}
-
 	return nil
 }
 
@@ -235,20 +211,16 @@ func deploy(args []string) error {
 	}
 
 	deployType := args[0]
-
 	branch, err := checkRepository()
 	if err != nil {
 		return fmt.Errorf("\033[33mDeployment preflight failed:\033[0m %w", err)
 	}
 
 	path := filepath.Join("./", "package.json")
-
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("\033[33mFailed to read %s: \033[0m%w", path, err)
 	}
-
-	// Parse the JSON into the struct
 	var pkg PackageJSON
 	if err := json.Unmarshal(data, &pkg); err != nil {
 		return fmt.Errorf("\033[33mFailed to parse JSON: \033[0m%w", err)
@@ -263,11 +235,11 @@ func deploy(args []string) error {
 	if !ok {
 		return fmt.Errorf("package.json must pin Yarn in packageManager")
 	}
-	parsedYarnVersion, err := parseSemver(expectedYarnVersion)
+	pinnedYarn, err := parseSemver(expectedYarnVersion)
 	if err != nil {
 		return fmt.Errorf("invalid pinned Yarn version %q: %w", expectedYarnVersion, err)
 	}
-	if parsedYarnVersion.Major != 4 {
+	if pinnedYarn.Major != 4 {
 		return fmt.Errorf("Yarn 4 is required, package.json pins %q", expectedYarnVersion)
 	}
 	yarnVersion, err := commandOutput("yarn", "--version")
@@ -277,6 +249,7 @@ func deploy(args []string) error {
 	if yarnVersion != expectedYarnVersion {
 		return fmt.Errorf("Yarn %s is required, found %q", expectedYarnVersion, yarnVersion)
 	}
+
 	tag := "v" + updated
 	existingTag, err := gitOutput("tag", "--list", tag)
 	if err != nil {
@@ -302,14 +275,12 @@ func deploy(args []string) error {
 
 	fmt.Printf("\n\033[90mIII. \033[31mUpdating version\033[0m")
 	fmt.Printf("\n     Current version is %v", pkg.Version)
-
 	if err := updateVersion(updated); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed to update version. \033[33m(%w)", err)
 	}
 	fmt.Printf("\n     Updated to new %v version %v", deployType, updated)
 
 	fmt.Printf("\n\033[90m IV. \033[31mCreating a tag for release %v\033[0m", updated)
-
 	if err := runCommand("git", "push", "origin", "refs/tags/"+tag, "-q"); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed to push tags. \033[33m(%w)", err)
 	}
@@ -321,21 +292,18 @@ func deploy(args []string) error {
 	fmt.Printf("\n     Pushed branch 'master' to 'origin/master'")
 
 	fmt.Printf("\n\033[90m  V. \033[31mDeploying\033[0m")
-
 	if err := runCommand("yarn", "run", "deploy"); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed to deploy. \033[33m(%w)", err)
 	}
 	fmt.Printf("\n     Deployed successfully")
 
 	fmt.Printf("\n\033[90m VI. \033[31mSwitching back to develop\033[0m")
-
 	if err := runCommand("git", "checkout", "develop", "-q"); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed to checkout develop. \033[33m(%w)", err)
 	}
 	fmt.Printf("\n     Switched to branch 'develop'")
 
 	fmt.Printf("\n\033[90mVII. \033[31mFinishing, rebasing develop\033[0m")
-
 	if err := runCommand("git", "rebase", "master"); err != nil {
 		return fmt.Errorf("\n     \033[33mFailed to rebase 'develop' on 'master'. \033[33m(%w)", err)
 	}
@@ -347,7 +315,6 @@ func deploy(args []string) error {
 	fmt.Printf("\n     Pushed branch 'develop' to 'origin/develop'")
 
 	fmt.Printf("\n\n     \033[1;37mApplication %v deployed successfully \033[0m\n", pkg.Name)
-
 	fmt.Printf("\n")
 	return nil
 }
