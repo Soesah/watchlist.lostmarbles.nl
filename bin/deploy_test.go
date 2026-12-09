@@ -212,9 +212,16 @@ func TestReleaseCommitAndTag(t *testing.T) {
 	for path, content := range map[string]string{
 		"package.json":     `{"name":"test","version":"1.2.3"}`,
 		"src/version.json": `{"major":1,"minor":2,"patch":3}`,
-		"bin/yarn":         "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$COMMAND_LOG\"\nprintf '%s' '{\"name\":\"test\",\"version\":\"1.2.4\"}' > package.json\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	yarnBin := os.Getenv("TEST_REAL_YARN_BIN")
+	if yarnBin == "" {
+		yarnBin = filepath.Join(dir, "bin")
+		script := "#!/bin/sh\nprintf '%s\\n' \"$*\" > \"$COMMAND_LOG\"\nprintf '%s' '{\"name\":\"test\",\"version\":\"1.2.4\"}' > package.json\n"
+		if err := os.WriteFile(filepath.Join(yarnBin, "yarn"), []byte(script), 0755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -224,7 +231,7 @@ func TestReleaseCommitAndTag(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestDeployProcess$")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "DEPLOY_TEST_PROCESS=1", "TEST_UPDATE_ONLY=1",
-		"PATH="+filepath.Join(dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"), "COMMAND_LOG="+logPath)
+		"PATH="+yarnBin+string(os.PathListSeparator)+os.Getenv("PATH"), "COMMAND_LOG="+logPath)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("updateVersion: %v: %s", err, out)
 	}
@@ -243,9 +250,11 @@ func TestReleaseCommitAndTag(t *testing.T) {
 	if got, head := runGit("rev-parse", "v1.2.4^{}"), runGit("rev-parse", "HEAD"); got != head {
 		t.Errorf("tag points to %s, expected %s", got, head)
 	}
-	log, err := os.ReadFile(logPath)
-	if err != nil || strings.TrimSpace(string(log)) != "version --new-version 1.2.4 --no-git-tag-version" {
-		t.Errorf("unexpected yarn invocation %q: %v", log, err)
+	if os.Getenv("TEST_REAL_YARN_BIN") == "" {
+		log, err := os.ReadFile(logPath)
+		if err != nil || strings.TrimSpace(string(log)) != "version --new-version 1.2.4 --no-git-tag-version" {
+			t.Errorf("unexpected yarn invocation %q: %v", log, err)
+		}
 	}
 }
 
