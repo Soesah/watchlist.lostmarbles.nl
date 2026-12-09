@@ -89,9 +89,8 @@ yarn typecheck
 
 ### Release deployment
 
-Run the release script for the desired version bump: `yarn run patch`,
-`yarn minor`, or `yarn major`. The `run` is required for patch releases because
-`yarn patch` is Yarn's package-patching command. The release flow
+Run the release script for the desired version bump: `yarn version-patch`,
+`yarn version-minor`, or `yarn version-major`. The release flow
 requires the pinned Yarn version on the PATH, a clean checkout of `develop`,
 and local `develop` and `master` branches matching their freshly fetched `origin`
 counterparts.

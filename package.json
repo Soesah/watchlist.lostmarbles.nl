@@ -10,9 +10,9 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest",
     "app": "go run watchlist.go",
-    "major": "go run ./bin/deploy.go major",
-    "minor": "go run ./bin/deploy.go minor",
-    "patch": "go run ./bin/deploy.go patch",
+    "version-major": "go run ./bin/deploy.go major",
+    "version-minor": "go run ./bin/deploy.go minor",
+    "version-patch": "go run ./bin/deploy.go patch",
     "deploy": "yarn run build && gcloud app deploy app.yaml --project watchlist-lost-marbles -q",
     "preview": "vite preview"
   },
