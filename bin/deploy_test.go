@@ -42,7 +42,7 @@ func TestDeployStopsOnFailure(t *testing.T) {
 		{"git rebase develop", "yarn version"},
 		{"yarn version --new-version 1.2.4 --no-git-tag-version", "git add package.json src/version.json"},
 		{"git add package.json src/version.json", "git commit"},
-		{"git commit -m v1.2.4 -- package.json src/version.json", "git tag"},
+		{"git commit -m Release 1.2.4 -- package.json src/version.json", "git tag"},
 		{"git tag -a v1.2.4 -m v1.2.4", "git push"},
 		{"git push origin refs/tags/v1.2.4 -q", "git push origin master -q"},
 		{"git push origin master -q", "yarn deploy"},
@@ -75,7 +75,7 @@ func TestDeploySuccess(t *testing.T) {
 	}
 	for _, command := range []string{
 		"yarn version --new-version 1.2.4 --no-git-tag-version",
-		"git commit -m v1.2.4 -- package.json src/version.json",
+		"git commit -m Release 1.2.4 -- package.json src/version.json",
 		"git tag -a v1.2.4 -m v1.2.4",
 		"git push origin refs/tags/v1.2.4 -q",
 		"git push origin master -q",
@@ -235,7 +235,7 @@ func TestReleaseCommitAndTag(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("updateVersion: %v: %s", err, out)
 	}
-	if got := runGit("log", "-1", "--format=%s"); got != "v1.2.4" {
+	if got := runGit("log", "-1", "--format=%s"); got != "Release 1.2.4" {
 		t.Errorf("release commit message = %q", got)
 	}
 	if got := runGit("show", "--format=", "--name-only", "HEAD"); got != "package.json\nsrc/version.json" {

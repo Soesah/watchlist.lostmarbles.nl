@@ -207,10 +207,11 @@ func updateVersion(newVersion string) error {
 	if err := runCommand("git", "add", "package.json", "src/version.json"); err != nil {
 		return fmt.Errorf("failed to stage version files: %w", err)
 	}
-	tag := "v" + newVersion
-	if err := runCommand("git", "commit", "-m", tag, "--", "package.json", "src/version.json"); err != nil {
+	commitMessage := "Release " + newVersion
+	if err := runCommand("git", "commit", "-m", commitMessage, "--", "package.json", "src/version.json"); err != nil {
 		return fmt.Errorf("failed to commit version files: %w", err)
 	}
+	tag := "v" + newVersion
 	if err := runCommand("git", "tag", "-a", tag, "-m", tag); err != nil {
 		return fmt.Errorf("failed to create release tag: %w", err)
 	}
