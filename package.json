@@ -12,7 +12,7 @@
     "major": "go run ./bin/deploy.go major",
     "minor": "go run ./bin/deploy.go minor",
     "patch": "go run ./bin/deploy.go patch",
-    "deploy": "npm run build && gcloud app deploy app.yaml --project watchlist-lost-marbles -q",
+    "deploy": "yarn build && gcloud app deploy app.yaml --project watchlist-lost-marbles -q",
     "preview": "vite preview"
   },
   "dependencies": {
