@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -162,108 +161,104 @@ func runCommand(name string, args ...string) error {
 }
 
 func main() {
+	if err := deploy(os.Args[1:]); err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		os.Exit(1)
+	}
+}
 
-	if len(os.Args) < 2 {
-		log.Fatal("\033[33mPlease provide an argument. \033[0mUsage: go run main.go <param>")
+func deploy(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("\033[33mPlease provide an argument. \033[0mUsage: go run ./bin/deploy.go <major|minor|patch>")
 	}
 
-	deployType := os.Args[1]
+	deployType := args[0]
 
 	branch, err := getCurrentBranch()
 	if err != nil {
-		log.Fatalf("\033[33mFailed to get git branch:\033[0m %v", err)
+		return fmt.Errorf("\033[33mFailed to get git branch:\033[0m %w", err)
 	}
 
 	path := filepath.Join("./", "package.json")
 
 	data, err := os.ReadFile(path)
 	if err != nil {
-		log.Fatalf("\033[33mFailed to read %s: \033[0m%v", path, err)
+		return fmt.Errorf("\033[33mFailed to read %s: \033[0m%w", path, err)
 	}
 
 	// Parse the JSON into the struct
 	var pkg PackageJSON
 	if err := json.Unmarshal(data, &pkg); err != nil {
-		log.Fatalf("\033[33mFailed to parse JSON: \033[0m%v", err)
+		return fmt.Errorf("\033[33mFailed to parse JSON: \033[0m%w", err)
 	}
 
 	updated, err := nextSemver(pkg.Version, deployType)
 	if err != nil {
-		log.Fatalf("\033[33mFailed to calculate next version: \033[0m%v", err)
+		return fmt.Errorf("\033[33mFailed to calculate next version: \033[0m%w", err)
 	}
 
 	fmt.Printf("\n     \033[1;37mDeploying application %v\033[0m\n", pkg.Name)
 
 	fmt.Printf("\n\033[90m  I. \033[31mSwitching to master\033[0m")
 	if err := runCommand("git", "checkout", "master"); err != nil {
-		fmt.Printf("\n     \033[33mFailed to switch to branch 'master', found '%v'\033[0m. \033[33mOnly deploy from 'develop'\033[0m, (%v)", branch, err)
-	} else {
-		fmt.Printf("\n     Switched to branch 'master'")
+		return fmt.Errorf("\n     \033[33mFailed to switch to branch 'master', found '%v'\033[0m. \033[33mOnly deploy from 'develop'\033[0m, (%w)", branch, err)
 	}
+	fmt.Printf("\n     Switched to branch 'master'")
 
 	fmt.Printf("\n\033[90m II. \033[31mUpdating with develop\033[0m")
 	if err := runCommand("git", "rebase", "develop"); err != nil {
-		fmt.Printf("\n     \033[33mFailed to rebase 'master' on 'develop, \033[0m. \033[33m(%v)", err)
-	} else {
-		fmt.Printf("\n     Rebased 'master' on branch 'develop'")
+		return fmt.Errorf("\n     \033[33mFailed to rebase 'master' on 'develop', \033[0m. \033[33m(%w)", err)
 	}
+	fmt.Printf("\n     Rebased 'master' on branch 'develop'")
 
 	fmt.Printf("\n\033[90mIII. \033[31mUpdating version\033[0m")
 	fmt.Printf("\n     Current version is %v", pkg.Version)
 
 	if err := updateVersion(updated); err != nil {
-		fmt.Printf("\n     \033[33mFailed to update version.json. \033[33m(%v)", err)
-	} else {
-		fmt.Printf("\n     Updated to new %v version %v", deployType, updated)
+		return fmt.Errorf("\n     \033[33mFailed to update version.json. \033[33m(%w)", err)
 	}
+	fmt.Printf("\n     Updated to new %v version %v", deployType, updated)
 
 	fmt.Printf("\n\033[90m IV. \033[31mCreating a tag for release %v\033[0m", updated)
 
 	if err := runCommand("git", "push", "--tags", "-q"); err != nil {
-		fmt.Printf("\n     \033[33mFailed to push tags. \033[33m(%v)", err)
-	} else {
-		fmt.Printf("\n     Tagged 'master' as %v", updated)
-
+		return fmt.Errorf("\n     \033[33mFailed to push tags. \033[33m(%w)", err)
 	}
+	fmt.Printf("\n     Tagged 'master' as %v", updated)
 
 	if err := runCommand("git", "push", "-q"); err != nil {
-		fmt.Printf("\n     \033[33mFailed to push branch 'master'. \033[33m(%v)", err)
-	} else {
-		fmt.Printf("\n     Pushed branch 'master' to 'origin/master'")
+		return fmt.Errorf("\n     \033[33mFailed to push branch 'master'. \033[33m(%w)", err)
 	}
+	fmt.Printf("\n     Pushed branch 'master' to 'origin/master'")
 
 	fmt.Printf("\n\033[90m  V. \033[31mDeploying\033[0m")
 
 	if err := runCommand("yarn", "deploy"); err != nil {
-		fmt.Printf("\n     \033[33mFailed to deploy. \033[33m(%v)", err)
-	} else {
-		fmt.Printf("\n     Deployed successfully")
+		return fmt.Errorf("\n     \033[33mFailed to deploy. \033[33m(%w)", err)
 	}
+	fmt.Printf("\n     Deployed successfully")
 
 	fmt.Printf("\n\033[90m VI. \033[31mSwitching back to develop\033[0m")
 
 	if err := runCommand("git", "checkout", "develop", "-q"); err != nil {
-		fmt.Printf("\n     \033[33mFailed to checkout develop. \033[33m(%v)", err)
-	} else {
-		fmt.Printf("\n     Switched to branch 'develop'")
+		return fmt.Errorf("\n     \033[33mFailed to checkout develop. \033[33m(%w)", err)
 	}
+	fmt.Printf("\n     Switched to branch 'develop'")
 
 	fmt.Printf("\n\033[90mVII. \033[31mFinishing, rebasing develop\033[0m")
 
 	if err := runCommand("git", "rebase", "master"); err != nil {
-		fmt.Printf("\n     \033[33mFailed to rebase 'develop' on 'master'. \033[33m(%v)", err)
-	} else {
-		fmt.Printf("\n     Rebased 'develop' on branch 'master'")
+		return fmt.Errorf("\n     \033[33mFailed to rebase 'develop' on 'master'. \033[33m(%w)", err)
 	}
+	fmt.Printf("\n     Rebased 'develop' on branch 'master'")
 
 	if err := runCommand("git", "push", "-q"); err != nil {
-		fmt.Printf("\n     \033[33mFailed push branch 'develop''. \033[33m(%v)", err)
-	} else {
-		fmt.Printf("\n     Pushed branch 'develop' to 'origin/develop'")
+		return fmt.Errorf("\n     \033[33mFailed push branch 'develop'. \033[33m(%w)", err)
 	}
+	fmt.Printf("\n     Pushed branch 'develop' to 'origin/develop'")
 
 	fmt.Printf("\n\n     \033[1;37mApplication %v deployed successfully \033[0m\n", pkg.Name)
 
 	fmt.Printf("\n")
-
+	return nil
 }
