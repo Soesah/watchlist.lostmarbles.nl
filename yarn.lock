@@ -1977,6 +1977,7 @@ __metadata:
   dependencies:
     "@types/node": "npm:^26.6.11"
     "@vitejs/plugin-vue": "npm:^6.0.0"
+    "@vue/compiler-dom": "npm:^3.5.0"
     "@vue/test-utils": "npm:^2.4.0"
     date-fns: "npm:^4.4.0"
     jsdom: "npm:^31.0.1"
