@@ -49,6 +49,11 @@ receive the request context, including cancellation.
 
 ## Project setup
 
+The repository includes lockfiles for both npm and Yarn Classic. Install with
+either `npm install` or `yarn install`. The examples below use npm; the
+equivalent Yarn commands are `yarn serve`, `yarn build`, `yarn test`,
+`yarn test:unit`, and `yarn typecheck`.
+
 ```bash
 npm install
 ```
@@ -85,13 +90,19 @@ npm run typecheck
 
 ### Release deployment
 
-Release commands `yarn patch`, `yarn minor`, and `yarn major` require Yarn
-Classic (1.x), a clean checkout of `develop`, and local `develop` and `master`
-branches matching their freshly fetched `origin` counterparts. `master` must
-also be an ancestor of `develop`. They create a
+Run the release script for the desired version bump, for example `yarn minor`
+or `npm run minor`; substitute `patch` or `major` as needed. Even when invoked
+through npm, the release flow requires Yarn Classic (1.x) on the PATH. It also
+requires a clean checkout of `develop` and local `develop` and `master` branches
+matching their freshly fetched `origin` counterparts. `master` must also be an
+ancestor of `develop`. The release flow creates a
 `Release <version>` commit containing `package.json` and `src/version.json`,
-create an annotated `v<version>` tag, push the tag and `master`, deploy, and then
-update and push `develop`.
+creates an annotated `v<version>` tag, pushes the tag and `master`, deploys,
+and then updates and pushes `develop`.
+
+The separate `yarn deploy` or `npm run deploy` script builds and deploys the
+current checkout only; it does not select a version bump or perform the release
+steps above.
 
 The script stops on the first failure without rolling back earlier steps. Before
 retrying, inspect the current branch, worktree, release commit and local and
