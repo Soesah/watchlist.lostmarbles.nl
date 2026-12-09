@@ -95,9 +95,11 @@ requires the pinned Yarn version on the PATH, a clean checkout of `develop`,
 and local `develop` and `master` branches matching their freshly fetched `origin`
 counterparts.
 `master` must also be an ancestor of `develop`. The release flow creates a
-`Release <version>` commit containing `package.json` and `src/version.json`,
+`Release <version>` commit containing `package.json`,
 creates an annotated `v<version>` tag, pushes the tag and `master`, deploys,
 and then updates and pushes `develop`.
+
+The displayed application version comes from `package.json` at build time.
 
 The separate `yarn deploy` script builds and deploys the current checkout
 only; it does not select a version bump or perform the release steps above.

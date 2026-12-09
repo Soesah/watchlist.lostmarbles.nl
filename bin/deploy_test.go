@@ -41,9 +41,9 @@ func TestDeployStopsOnFailure(t *testing.T) {
 	}{
 		{"git checkout master", "git rebase develop"},
 		{"git rebase develop", "yarn version"},
-		{"yarn version 1.2.4 --immediate", "git add package.json src/version.json"},
-		{"git add package.json src/version.json", "git commit"},
-		{"git commit -m Release 1.2.4 -- package.json src/version.json", "git tag"},
+		{"yarn version 1.2.4 --immediate", "git add package.json"},
+		{"git add package.json", "git commit"},
+		{"git commit -m Release 1.2.4 -- package.json", "git tag"},
 		{"git tag -a v1.2.4 -m v1.2.4", "git push"},
 		{"git push origin refs/tags/v1.2.4 -q", "git push origin master -q"},
 		{"git push origin master -q", "yarn run deploy"},
@@ -76,7 +76,7 @@ func TestDeploySuccess(t *testing.T) {
 	}
 	for _, command := range []string{
 		"yarn version 1.2.4 --immediate",
-		"git commit -m Release 1.2.4 -- package.json src/version.json",
+		"git commit -m Release 1.2.4 -- package.json",
 		"git tag -a v1.2.4 -m v1.2.4",
 		"git push origin refs/tags/v1.2.4 -q",
 		"git push origin master -q",
@@ -204,7 +204,7 @@ func TestReleaseCommitAndTag(t *testing.T) {
 		return strings.TrimSpace(string(out))
 	}
 	template := filepath.Join(dir, "template")
-	for _, path := range []string{template, filepath.Join(dir, "src"), filepath.Join(dir, "bin")} {
+	for _, path := range []string{template, filepath.Join(dir, "bin")} {
 		if err := os.Mkdir(path, 0755); err != nil {
 			t.Fatal(err)
 		}
@@ -241,9 +241,8 @@ func TestReleaseCommitAndTag(t *testing.T) {
 		}
 	}
 	for path, content := range map[string]string{
-		"package.json":     manifest,
-		".yarnrc.yml":      "nodeLinker: node-modules\npreferDeferredVersions: true\n",
-		"src/version.json": `{"major":1,"minor":2,"patch":3}`,
+		"package.json": manifest,
+		".yarnrc.yml":  "nodeLinker: node-modules\npreferDeferredVersions: true\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0755); err != nil {
 			t.Fatal(err)
@@ -256,7 +255,7 @@ func TestReleaseCommitAndTag(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	runGit("add", "package.json", "src/version.json")
+	runGit("add", "package.json")
 	runGit("commit", "-m", "initial")
 	logPath := filepath.Join(dir, "yarn-command")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestDeployProcess$")
@@ -269,11 +268,12 @@ func TestReleaseCommitAndTag(t *testing.T) {
 	if got := runGit("log", "-1", "--format=%s"); got != "Release 1.2.4" {
 		t.Errorf("release commit message = %q", got)
 	}
-	if got := runGit("show", "--format=", "--name-only", "HEAD"); got != "package.json\nsrc/version.json" {
+	if got := runGit("show", "--format=", "--name-only", "HEAD"); got != "package.json" {
 		t.Errorf("release commit files = %q", got)
 	}
-	if got := runGit("show", "HEAD:src/version.json"); got != "{\n  \"major\": 1,\n  \"minor\": 2,\n  \"patch\": 4\n}" {
-		t.Errorf("release version file = %q", got)
+	var release PackageJSON
+	if err := json.Unmarshal([]byte(runGit("show", "HEAD:package.json")), &release); err != nil || release.Version != "1.2.4" {
+		t.Errorf("release package version = %q: %v", release.Version, err)
 	}
 	if got := runGit("cat-file", "-t", "v1.2.4"); got != "tag" {
 		t.Errorf("release tag type = %q", got)
@@ -299,7 +299,7 @@ func runDeployTest(t *testing.T, failCommand string, extraEnv ...string) (string
 	t.Helper()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "bin")
-	for _, path := range []string{bin, filepath.Join(dir, "src")} {
+	for _, path := range []string{bin} {
 		if err := os.Mkdir(path, 0755); err != nil {
 			t.Fatal(err)
 		}

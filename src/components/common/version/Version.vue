@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import versionInfo from "@/version.json";
-import { Version as VersionModel } from "@/models/VersionModel";
-
-const v = new VersionModel(versionInfo);
-const version = computed(() => `Version ${v.version}`);
+const version = `Version ${__APP_VERSION__}`;
 </script>
 
 <template>

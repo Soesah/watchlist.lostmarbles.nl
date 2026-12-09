@@ -171,22 +171,8 @@ func parseSemver(v string) (Version, error) {
 }
 
 func updateVersion(newVersion string) error {
-
-	version, err := parseSemver(newVersion)
-	if err != nil {
+	if _, err := parseSemver(newVersion); err != nil {
 		return fmt.Errorf("invalid new version %q: %w", newVersion, err)
-	}
-
-	path := filepath.Join("./", "src/version.json")
-
-	updatedData, err := json.MarshalIndent(version, "", "  ")
-
-	if err != nil {
-		return fmt.Errorf("failed to marshal JSON: %w", err)
-	}
-
-	if err := os.WriteFile(path, updatedData, 0644); err != nil {
-		return fmt.Errorf("failed to write %s: %w", path, err)
 	}
 
 	if err := runCommand("yarn", "version", newVersion, "--immediate"); err != nil {
@@ -205,12 +191,12 @@ func updateVersion(newVersion string) error {
 		return fmt.Errorf("package.json version is %q, expected %q", pkg.Version, newVersion)
 	}
 
-	if err := runCommand("git", "add", "package.json", "src/version.json"); err != nil {
-		return fmt.Errorf("failed to stage version files: %w", err)
+	if err := runCommand("git", "add", "package.json"); err != nil {
+		return fmt.Errorf("failed to stage package.json: %w", err)
 	}
 	commitMessage := "Release " + newVersion
-	if err := runCommand("git", "commit", "-m", commitMessage, "--", "package.json", "src/version.json"); err != nil {
-		return fmt.Errorf("failed to commit version files: %w", err)
+	if err := runCommand("git", "commit", "-m", commitMessage, "--", "package.json"); err != nil {
+		return fmt.Errorf("failed to commit package.json: %w", err)
 	}
 	tag := "v" + newVersion
 	if err := runCommand("git", "tag", "-a", tag, "-m", tag); err != nil {
@@ -318,7 +304,7 @@ func deploy(args []string) error {
 	fmt.Printf("\n     Current version is %v", pkg.Version)
 
 	if err := updateVersion(updated); err != nil {
-		return fmt.Errorf("\n     \033[33mFailed to update version.json. \033[33m(%w)", err)
+		return fmt.Errorf("\n     \033[33mFailed to update version. \033[33m(%w)", err)
 	}
 	fmt.Printf("\n     Updated to new %v version %v", deployType, updated)
 
