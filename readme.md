@@ -60,37 +60,38 @@ yarn install --immutable
 ### Compiles and hot-reloads for development
 
 ```bash
-yarn run serve
+yarn serve
 ```
 
 ### Compiles and minifies for production
 
 ```bash
-yarn run build
+yarn build
 ```
 
 ### your tests
 
 ```bash
-yarn run test
+yarn test
 ```
 
 ### your unit tests
 
 ```bash
-yarn run test:unit
+yarn test:unit
 ```
 
 ### Type-check the app
 
 ```bash
-yarn run typecheck
+yarn typecheck
 ```
 
 ### Release deployment
 
-Run the release script for the desired version bump, for example
-`yarn run minor`; substitute `patch` or `major` as needed. The release flow
+Run the release script for the desired version bump: `yarn run patch`,
+`yarn minor`, or `yarn major`. The `run` is required for patch releases because
+`yarn patch` is Yarn's package-patching command. The release flow
 requires the pinned Yarn version on the PATH, a clean checkout of `develop`,
 and local `develop` and `master` branches matching their freshly fetched `origin`
 counterparts.
@@ -99,7 +100,7 @@ counterparts.
 creates an annotated `v<version>` tag, pushes the tag and `master`, deploys,
 and then updates and pushes `develop`.
 
-The separate `yarn run deploy` script builds and deploys the current checkout
+The separate `yarn deploy` script builds and deploys the current checkout
 only; it does not select a version bump or perform the release steps above.
 
 The script stops on the first failure without rolling back earlier steps. Before
