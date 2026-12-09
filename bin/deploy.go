@@ -32,6 +32,55 @@ func getCurrentBranch() (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
+func gitOutput(args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	out, err := cmd.Output()
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return "", fmt.Errorf("git %s: %w\nstderr: %s", strings.Join(args, " "), err, exitErr.Stderr)
+		}
+		return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func checkRepository() (string, error) {
+	branch, err := getCurrentBranch()
+	if err != nil {
+		return "", fmt.Errorf("failed to get git branch: %w", err)
+	}
+	if branch != "develop" {
+		return "", fmt.Errorf("only deploy from 'develop', currently on %q", branch)
+	}
+	status, err := gitOutput("status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return "", fmt.Errorf("failed to check worktree: %w", err)
+	}
+	if status != "" {
+		return "", fmt.Errorf("worktree must be clean before deployment")
+	}
+	if err := runCommand("git", "fetch", "origin", "--tags",
+		"refs/heads/develop:refs/remotes/origin/develop",
+		"refs/heads/master:refs/remotes/origin/master"); err != nil {
+		return "", fmt.Errorf("failed to fetch origin: %w", err)
+	}
+	for _, name := range []string{"develop", "master"} {
+		local, err := gitOutput("rev-parse", "--verify", "refs/heads/"+name)
+		if err != nil {
+			return "", fmt.Errorf("failed to resolve local %s: %w", name, err)
+		}
+		remote, err := gitOutput("rev-parse", "--verify", "refs/remotes/origin/"+name)
+		if err != nil {
+			return "", fmt.Errorf("failed to resolve origin/%s: %w", name, err)
+		}
+		if local != remote {
+			return "", fmt.Errorf("local %s must match origin/%s before deployment", name, name)
+		}
+	}
+	return branch, nil
+}
+
 // nextSemver calculates the next semantic version based on bumpType ("major", "minor", or "patch").
 func nextSemver(current, bumpType string) (string, error) {
 	// Strip optional leading "v" (e.g., "v0.1.0" -> "0.1.0")
@@ -174,9 +223,9 @@ func deploy(args []string) error {
 
 	deployType := args[0]
 
-	branch, err := getCurrentBranch()
+	branch, err := checkRepository()
 	if err != nil {
-		return fmt.Errorf("\033[33mFailed to get git branch:\033[0m %w", err)
+		return fmt.Errorf("\033[33mDeployment preflight failed:\033[0m %w", err)
 	}
 
 	path := filepath.Join("./", "package.json")
