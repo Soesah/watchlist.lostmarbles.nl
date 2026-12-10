@@ -1,5 +1,3 @@
-import { StringUtil } from '../core/util/StringUtil';
-
 export enum MessageType {
   Info,
   Success,
@@ -19,33 +17,39 @@ const WarningDelay = 5000;
 
 class MessageService {
   private messages: Message[] = [];
+  private nextId = 0;
+  private timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  public addMessage(message: Message): Message[] {
-    message.id = StringUtil.hashify(message.text);
-
+  public addMessage(input: Omit<Message, 'id'>, dismiss: (id: string) => void): Message[] {
+    const message = { ...input, id: String(++this.nextId) };
     this.messages = [...this.messages, message];
 
+    let delay: number | undefined;
     switch (message.type) {
       case MessageType.Info:
-        setTimeout(() => this.removeMessage(message.id), InfoDelay);
+        delay = InfoDelay;
         break;
       case MessageType.Success:
-        setTimeout(() => this.removeMessage(message.id), SuccessDelay);
+        delay = SuccessDelay;
         break;
       case MessageType.Warning:
-        setTimeout(() => this.removeMessage(message.id), WarningDelay);
+        delay = WarningDelay;
         break;
+    }
+    if (delay !== undefined) {
+      this.timers.set(message.id, setTimeout(() => dismiss(message.id), delay));
     }
 
     return this.messages;
   }
 
   public removeMessage(id: string): Message[] {
-    const index = this.messages.findIndex(
-      (message: Message) => message.id === id
-    );
-    this.messages.splice(index, 1);
-
+    const timer = this.timers.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.timers.delete(id);
+    }
+    this.messages = this.messages.filter((message) => message.id !== id);
     return this.messages;
   }
 

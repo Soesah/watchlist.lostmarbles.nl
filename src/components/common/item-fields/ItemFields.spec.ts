@@ -3,7 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils';
 import ItemFields from './ItemFields.vue';
 import { WatchItemFactory, type WatchlistItems } from '@/services/WatchItemFactory';
 import { WatchlistType } from '@/core/models/BaseModel';
+import omdbService from '@/services/OMDBService';
+import { Results } from '@/models/ResultsModel';
+import { ResultItem } from '@/models/ResultItemModel';
 import store from '@/store';
+import { vi } from 'vitest';
 
 it('keeps form edits and type changes in sync with the parent model', async () => {
   const model = ref<WatchlistItems>(WatchItemFactory.new());
@@ -48,4 +52,35 @@ it('propagates series finished state to the parent', async () => {
 
   await wrapper.get('input[type="checkbox"]').setValue(true);
   expect('finished' in model.value && model.value.finished).toBe(true);
+});
+
+it('dismisses completed OMDB lookup messages without removing other notifications', async () => {
+  const search = vi.spyOn(omdbService, 'search').mockResolvedValue(new Results({
+    count: 1,
+    results: [{ type: WatchlistType.Movie, imdbID: 'tt1', title: 'Example', year: 2000, poster: '' }],
+  }));
+  const get = vi.spyOn(omdbService, 'get').mockResolvedValue(new ResultItem({
+    type: WatchlistType.Movie, imdbID: 'tt1', title: 'Example', year: 2000,
+  }));
+  const unrelatedId = await store.dispatch('error', 'Unrelated error');
+  const wrapper = mount(ItemFields, {
+    props: { modelValue: WatchItemFactory.new() },
+    global: { plugins: [store], directives: { focus: {} } },
+  });
+
+  try {
+    await wrapper.get('input[name="title"]').setValue('Example');
+    await wrapper.get('.search-button').trigger('click');
+    await flushPromises();
+    expect(store.state.messages.map((message) => message.text)).toEqual(['Unrelated error']);
+
+    await wrapper.get('.suggestions li a').trigger('click');
+    await flushPromises();
+    expect(store.state.messages.map((message) => message.text)).toEqual(['Unrelated error']);
+  } finally {
+    wrapper.unmount();
+    await store.dispatch('dismiss', unrelatedId);
+    search.mockRestore();
+    get.mockRestore();
+  }
 });

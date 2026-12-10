@@ -64,7 +64,7 @@ function search() {
         : DateTimeUtil.year();
     omdbService.search(item.value.title, year ? year : null).then(
       (res: Results) => {
-        store.dispatch("dismiss", messageId);
+        messageId.then((id: string) => store.dispatch("dismiss", id));
         searching.value = false;
         suggestions.value = res.results;
         count.value = res.count;
@@ -116,7 +116,7 @@ function choose(suggestion: { imdbID: string }) {
           changedItem.year = year;
         }
         item.value = changedItem;
-        store.dispatch("dismiss", messageId);
+        messageId.then((id: string) => store.dispatch("dismiss", id));
         update();
       });
     },

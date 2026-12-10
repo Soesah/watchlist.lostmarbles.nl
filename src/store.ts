@@ -267,8 +267,10 @@ export default createStore<WatchlistState>({
         text,
       });
     },
-    message({ commit }, message: Message) {
-      const messages = messageService.addMessage(message);
+    message({ commit, dispatch }, message: Omit<Message, 'id'>) {
+      const messages = messageService.addMessage(message, (id) => {
+        dispatch('dismiss', id);
+      });
       const last = messageService.getLastMessage();
       commit('updateMessages', messages);
       return last.id;
